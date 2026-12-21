@@ -81,11 +81,14 @@ window.MyMP = window.MyMP || {};
         document.getElementById('nat-chk-autopause').onchange = function () { MP.autoPauseOnLeave = this.checked; };
     };
 
-    var menuDebounce = null;
-    var obs = new MutationObserver(function (m) {
-        if (!menuDebounce && m.some(function (x) { return x.addedNodes && x.addedNodes.length > 0; })) {
-            menuDebounce = setTimeout(function () { menuDebounce = null; if (!document.getElementById('gotodmp-native-menu-btn')) injectMenuButton(); }, 350);
-        }
-    });
-    if (document.body) obs.observe(document.body, { childList: true });
+        if (typeof UI !== 'undefined' && typeof UI.togglePauseMenu === 'function' && !UI.togglePauseMenu._gotodmpHooked) {
+        var origPause = UI.togglePauseMenu;
+        UI.togglePauseMenu = function () {
+            var res = origPause.apply(this, arguments);
+            setTimeout(injectMenuButton, 50);
+            return res;
+        };
+        UI.togglePauseMenu._gotodmpHooked = true;
+    }
+    setTimeout(injectMenuButton, 1500);
 })(window.MyMP);

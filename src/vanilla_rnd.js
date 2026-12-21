@@ -131,6 +131,30 @@ window.MyMP = window.MyMP || {};
         MP.notify('Релиз ' + dev.name + ' (' + reviewScore + '/10)!', '«' + title + '» | Мощь: ' + totalPower + ' pts | TDP: ' + totalTdp + 'W');
     };
 
+        MP.unifiedHardwareTick = function () {
+        if (typeof GameManager === 'undefined' || !GameManager.company) return;
+        var c = GameManager.company;
+        if ((c.currentWeek % 4) !== 0) return;
+
+        // Пассивный бонус +2 RP в месяц, если студия выпустила собственную Операционную систему (OS)
+        var hasOs = (MP.myHardware || []).some(function (h) { return h.type && h.type.indexOf('Операционная') !== -1; });
+        if (hasOs) c.researchPoints += 2;
+
+        if (!MP.myHardware || MP.myHardware.length === 0) return;
+        var totalProfit = 0;
+        var crisisMult = (MP.worldEvent && MP.worldEvent.type === 'chip_shortage') ? 2.0 : 1.0;
+
+        for (var i = 0; i < MP.myHardware.length; i++) {
+            var hw = MP.myHardware[i];
+            var age = Math.max(0, c.currentWeek - (hw.week || 1));
+            var decay = Math.max(0.15, 1 - (age / 130));
+            totalProfit += Math.floor((hw.baseIncome || 20000) * decay * crisisMult);
+        }
+        if (totalProfit > 1000) {
+            c.adjustCash(totalProfit, 'Продажи железа и ОС (PC Tycoon 2)');
+            c.fans += Math.floor(totalProfit / 180);
+        }
+    };
     MP.registerUnifiedDevResearch = function () {
         if (typeof GDT === 'undefined' || typeof GDT.addResearchItem !== 'function' || !MP.devicesTree) return;
         if (MP.unifiedResDone) return;

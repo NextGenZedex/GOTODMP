@@ -8,7 +8,7 @@
         setInterval(function () { MP.sendSync(); }, 3000);
 
         GDT.on(GDT.eventKeys.gameplay.weekProceeded, function () {
-            MP.weeklyTick(); if (MP.worldEventsTick) MP.worldEventsTick(); if (MP.v3WeeklyTick) MP.v3WeeklyTick(); if (MP.hardwareTick) MP.hardwareTick();
+            MP.weeklyTick(); if (MP.worldEventsTick) MP.worldEventsTick(); if (MP.v3WeeklyTick) MP.v3WeeklyTick(); if (MP.unifiedHardwareTick) MP.unifiedHardwareTick();
         });
 
         GDT.on(GDT.eventKeys.gameplay.afterReleaseGame, function (e) {
@@ -92,7 +92,7 @@
         'mods/GOTODMP/ui.js',
         'mods/GOTODMP/fix.js',
         'mods/GOTODMP/game_fixes.js',
-        'mods/GOTODMP/hardware.js',
+        // 'mods/GOTODMP/hardware.js',
         'mods/GOTODMP/vanilla_rnd.js',
         'mods/GOTODMP/events3.js',
         'mods/GOTODMP/native_hw_ui.js',
