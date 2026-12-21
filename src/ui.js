@@ -73,6 +73,7 @@ window.MyMP = window.MyMP || {};
             '        <button class="mp-btn green" id="btn-bank-put">Внести $25,000</button>',
             '        <button class="mp-btn orange" id="btn-bank-take">Взять $25,000</button>',
             '      </div>',
+            '      <div class="mp-card"><b>Цифровые магазины и подписки:</b><div style="display:flex;gap:4px;margin-top:5px;"><input class="mp-input" id="mp-store-name" placeholder="Название (напр. Zedex Store)" style="margin:0;flex:2;"><select id="mp-store-cut" style="background:#0d1017;color:#fff;border:1px solid #323b4d;border-radius:5px;padding:4px;"><option value="15">15% комиссия</option><option value="25">25% (выше аванс)</option></select><button class="mp-btn green" id="btn-open-store" style="margin:0;">$120k</button></div><div id="mp-stores-list" style="margin-top:5px;color:#b0bec5;">Магазинов пока нет</div></div>',
             '      <div class="mp-card"><b>Рыночные рычаги:</b><br>',
             '        <button class="mp-btn" id="btn-trend">Сменить тренд ($80k)</button>',
             '        <button class="mp-btn" id="btn-patent">Аукцион патента ($60k+)</button><div id="mp-auction-box" style="margin-top:5px;"></div>',
@@ -196,6 +197,12 @@ window.MyMP = window.MyMP || {};
             if (inp.value.trim()) { MP.send({ type: 'chat', text: inp.value.trim() }); inp.value = ''; }
         }
         document.getElementById('btn-send-chat').onclick = sendChat;
+        var btnStore = document.getElementById('btn-open-store');
+        if (btnStore) btnStore.onclick = function () {
+            var sName = document.getElementById('mp-store-name').value;
+            var sCut = document.getElementById('mp-store-cut').value;
+            if (MP.createDigitalStore) MP.createDigitalStore(sName, sCut);
+        };
         document.getElementById('mp-chat-input').onkeydown = function (e) { if (e.keyCode === 13) sendChat(); };
     };
     MP.updateStatus = function (t, col) {
@@ -280,6 +287,26 @@ window.MyMP = window.MyMP || {};
     };
 
     MP.renderMarket = function () {
+        var stBox = document.getElementById('mp-stores-list');
+        if (stBox) {
+            var sList = MP.digitalStores || [];
+            if (sList.length === 0) {
+                stBox.textContent = 'Цифровых магазинов пока нет';
+            } else {
+                var safe = MP.esc || function (s) { return s; };
+                stBox.innerHTML = sList.map(function (st) {
+                    var mine = (st.ownerId === MP.myId);
+                    var btn = mine ? '<span style="color:#66bb6a;">(Ваш магазин)</span>' : '<button class="mp-btn" data-storeid="' + safe(st.id) + '">Контракт (Аванс ' + MP.fmtMoney(st.advance) + ', комиссия ' + st.cutPct + '%)</button>';
+                    return '<div style="border-top:1px solid #2d3648;padding:4px 0;margin-top:4px;"><b>' + safe(st.name) + '</b> (' + safe(st.company) + ')<br>' + btn + '</div>';
+                }).join('');
+                var sBtns = stBox.querySelectorAll('button');
+                for (var q = 0; q < sBtns.length; q++) {
+                    sBtns[q].onclick = function () {
+                        if (MP.signStoreDeal) MP.signStoreDeal(this.getAttribute('data-storeid'));
+                    };
+                }
+            }
+        }
         var aucBox = document.getElementById('mp-auction-box');
         if (aucBox) {
             if (MP.activeAuction) {

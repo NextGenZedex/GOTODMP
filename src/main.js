@@ -26,7 +26,7 @@
                 if (MP.recentGenres[j] === genreName) sameCount++;
             }
 
-            var baseRev = g.totalSalesCash || 150000; if (MP.worldEvent && MP.worldEvent.type === 'gaming_boom' && GameManager.company) { var bCash = Math.floor(baseRev * 0.30); GameManager.company.adjustCash(bCash, 'Бонус Игрового бума (+30%)'); } if (MP.checkPlatformRoyalty) MP.checkPlatformRoyalty(g, baseRev); if (MP.processCoopRelease) MP.processCoopRelease(g.title, avg, baseRev); if (MP.processEngineRoyalty) MP.processEngineRoyalty(g.title, baseRev);
+            var baseRev = g.totalSalesCash || 150000; if (MP.worldEvent && MP.worldEvent.type === 'gaming_boom' && GameManager.company) { var bCash = Math.floor(baseRev * 0.30); GameManager.company.adjustCash(bCash, 'Бонус Игрового бума (+30%)'); } if (MP.checkPlatformRoyalty) MP.checkPlatformRoyalty(g, baseRev); if (MP.processCoopRelease) MP.processCoopRelease(g.title, avg, baseRev); if (MP.processStoreAndRemasterRelease) MP.processStoreAndRemasterRelease(g.title, baseRev); if (MP.processEngineRoyalty) MP.processEngineRoyalty(g.title, baseRev);
             if (MP.activeCrossover && GameManager.company) {
                 var xBonus = Math.floor(baseRev * 0.25);
                 var xFans = Math.floor(2500 + Math.random() * 2500);
@@ -84,6 +84,7 @@
         'mods/GOTODMP/coop_platforms.js',
         'mods/GOTODMP/stocks_v6.js',
         'mods/GOTODMP/world_events.js',
+        'mods/GOTODMP/stores_remasters.js',
         'mods/GOTODMP/actions.js',
         'mods/GOTODMP/ui.js',
         'mods/GOTODMP/fix.js',

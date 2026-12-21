@@ -49,7 +49,7 @@ window.MyMP = window.MyMP || {};
                 var fsNet = require('fs');
         var mCachePath = 'mods/GOTODMP/market_cache.json';
         var srvHardware = [];
-        var srvEngines = [];
+        var srvEngines = []; var srvStores = [];
         try {
             if (fsNet.existsSync(mCachePath)) {
                 var mc = JSON.parse(fsNet.readFileSync(mCachePath, 'utf8'));
@@ -131,7 +131,10 @@ window.MyMP = window.MyMP || {};
                             }
                         } else if (msg.type === 'save_chunk') {
                             broadcast(msg);
-                                                } else if (msg.type === 'v6_engine_publish') {
+                                                                        } else if (msg.type === 'v71_store_open') {
+                            srvStores = srvStores.filter(function (s) { return s.id !== msg.store.id; });
+                            srvStores.unshift(msg.store);
+                            broadcast({ type: 'v71_stores_update', list: srvStores, newStore: msg.store }); } else if (msg.type === 'v6_engine_publish') {
                             srvEngines = srvEngines.filter(function (x) { return x.id !== msg.engine.id; });
                             srvEngines.unshift(msg.engine);
                             if (srvEngines.length > 20) srvEngines.length = 20;
@@ -234,7 +237,12 @@ window.MyMP = window.MyMP || {};
                             }
                         } else if (msg.type === 'save_chunk') {
                 if (MP.handleSaveChunk) MP.handleSaveChunk(msg);
-                        } else if (msg.type === 'v6_engines_update') {
+                                    } else if (msg.type === 'v71_stores_update') {
+                MP.digitalStores = msg.list || [];
+                if (MP.renderMarket) MP.renderMarket();
+                if (msg.newStore && msg.newStore.ownerId !== MP.myId) {
+                    MP.notify('Новый цифровой магазин!', msg.newStore.company + ' открыла «' + msg.newStore.name + '» (комиссия ' + msg.newStore.cutPct + '%)');
+                } } else if (msg.type === 'v6_engines_update') {
                 MP.marketEngines = msg.list || [];
                 if (MP.renderMarket) MP.renderMarket();
                 if (msg.newEng && msg.newEng.ownerId !== MP.myId) {
