@@ -1,3 +1,4 @@
+MP.stats = MP.stats || { engines: 0, consoles: 0, coop: 0, stocks: 0 };
 window.MyMP = window.MyMP || {};
 
 (function (MP) {
@@ -82,7 +83,7 @@ window.MyMP = window.MyMP || {};
         } else if (msg.event === 'dividends' && MP.state.shares[msg.ownerId]) {
             var pct = MP.state.shares[msg.ownerId];
             var income = Math.floor(msg.pool * (pct / 10));
-            if (income > 0) c.adjustCash(income, 'Дивиденды (' + pct + '% акций)');
+            if (income > 0) MP.stats.stocks += income; c.adjustCash(income, 'Дивиденды (' + pct + '% акций)');
         } else if (msg.event === 'trend_shift') {
             MP.notify('Смена трендов!', msg.senderName + ' проплатил смену трендов на рынке!');
         } else if (msg.event === 'patent_claim') {

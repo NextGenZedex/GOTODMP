@@ -75,7 +75,7 @@ window.MyMP = window.MyMP || {};
             '      </div>',
             '      <div class="mp-card"><b>Рыночные рычаги:</b><br>',
             '        <button class="mp-btn" id="btn-trend">Сменить тренд ($80k)</button>',
-            '        <button class="mp-btn" id="btn-patent">Патент на жанр ($100k)</button>',
+            '        <button class="mp-btn" id="btn-patent">Аукцион патента ($60k+)</button><div id="mp-auction-box" style="margin-top:5px;"></div>',
             '      </div>',
             '      <div class="mp-card"><b>Спрос по жанрам (последние 6 игр):</b>',
             '        <div id="mp-market-status" style="margin-top:4px;color:#b0bec5;">Рынок свободен — штрафов нет</div>',
@@ -89,7 +89,7 @@ window.MyMP = window.MyMP || {};
             '        <button class="mp-btn orange" id="btn-buy-ci">Нанять контрразведку ($60,000)</button>',
             '      </div>',
             '    </div>',
-            '    <div class="mp-panel" id="tab-top"><div id="top-games-list">Зал славы пока пуст</div></div>',
+            '    <div class="mp-panel" id="tab-top"><div class="mp-card" id="mp-analytics-box"><b>Сетевая аналитика студии:</b><br>Движки: $0 | Консоли: $0 | Co-op: $0 | Дивиденды: $0</div><div id="top-games-list">Зал славы пока пуст</div></div>',
             '    <div class="mp-panel" id="tab-chat">',
             '      <div id="mp-chat-box"></div>',
             '      <div style="display:flex;gap:4px;">',
@@ -167,7 +167,7 @@ window.MyMP = window.MyMP || {};
             c.adjustCash(-80000, 'Смена рыночных трендов');
             MP.send({ type: 'global_event', event: 'trend_shift' });
         };
-        document.getElementById('btn-patent').onclick = function () {
+        document.getElementById('btn-patent').onclick = function () { if (MP.startPatentAuction) return MP.startPatentAuction();
             var c = GameManager.company;
             if (!c || c.cash < 100000) return alert('Нужно $100,000!');
             c.adjustCash(-100000, 'Регистрация патента');
@@ -280,6 +280,18 @@ window.MyMP = window.MyMP || {};
     };
 
     MP.renderMarket = function () {
+        var aucBox = document.getElementById('mp-auction-box');
+        if (aucBox) {
+            if (MP.activeAuction) {
+                aucBox.innerHTML = '<div style="background:#2e2410;padding:6px;border-radius:4px;border:1px solid #f5a623;">' +
+                    '🔥 Торги за «' + MP.activeAuction.genre + '»: <b>' + MP.fmtMoney(MP.activeAuction.currentBid) + '</b> (' + MP.activeAuction.leaderName + ')<br>' +
+                    '<button class="mp-btn green" id="btn-bid-up">Перебить (+$20k)</button></div>';
+                var bUp = document.getElementById('btn-bid-up');
+                if (bUp) bUp.onclick = function () { if (MP.placeAuctionBid) MP.placeAuctionBid(); };
+            } else {
+                aucBox.innerHTML = '';
+            }
+        }
         var el = document.getElementById('mp-market-status');
         if (!el) return;
         var list = MP.recentGenres || [];
@@ -297,6 +309,14 @@ window.MyMP = window.MyMP || {};
     };
 
     MP.renderTop = function () {
+        var aBox = document.getElementById('mp-analytics-box');
+        if (aBox && MP.stats) {
+            aBox.innerHTML = '<b>Сетевая аналитика студии:</b><br>' +
+                'Движки: <b style="color:#66bb6a;">' + MP.fmtMoney(MP.stats.engines) + '</b> | ' +
+                'Консоли: <b style="color:#ffd54f;">' + MP.fmtMoney(MP.stats.consoles) + '</b><br>' +
+                'Co-op игры: <b style="color:#42a5f5;">' + MP.fmtMoney(MP.stats.coop) + '</b> | ' +
+                'Акции/Дивиденды: <b style="color:#ab47bc;">' + MP.fmtMoney(MP.stats.stocks) + '</b>';
+        }
         var box = document.getElementById('top-games-list');
         if (!box) return;
         var list = MP.topGames || [];

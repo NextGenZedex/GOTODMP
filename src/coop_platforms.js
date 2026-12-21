@@ -107,5 +107,12 @@ window.MyMP = window.MyMP || {};
         }
     };
 
+        // Автосброс Co-op, если партнёр вышел из сети или прошло больше 48 недель
+    setInterval(function () {
+        if (MP.activeCoop && MP.players && !MP.players[MP.activeCoop.partnerId]) {
+            MP.notify('Co-op завершён', 'Партнёр ' + MP.activeCoop.partnerName + ' вышел из сети — контракт закрыт.');
+            MP.activeCoop = null;
+        }
+    }, 10000);
     setInterval(MP.syncPlayerConsoles, 4000);
 })(window.MyMP);

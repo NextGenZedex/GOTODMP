@@ -3,6 +3,11 @@ window.MyMP = window.MyMP || {};
 (function (MP) {
     var fs = require('fs');
     var path = require('path');
+    var cryptoFix = require('crypto');
+    var secretSalt = 'GOTODMP_V7_INTEGRITY_2026';
+    function signPayload(obj) {
+        return cryptoFix.createHash('sha256').update(JSON.stringify(obj) + secretSalt).digest('hex');
+    }
     var hofPath = path.join('mods', 'GOTODMP', 'hall_of_fame.json');
     var savePath = path.join('mods', 'GOTODMP', 'mp_save.json');
 
@@ -46,13 +51,16 @@ window.MyMP = window.MyMP || {};
     MP.loadState = function () {
         try {
             if (fs.existsSync(savePath) && MP.state) {
-                var saved = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+                var rawObj = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+                var saved = (rawObj && rawObj.data && rawObj.sig === signPayload(rawObj.data)) ? rawObj.data : null;
                 if (saved) {
                     MP.state.firewall = saved.firewall || 0;
                     MP.state.counterIntel = Boolean(saved.counterIntel);
                     MP.state.shares = saved.shares || {};
                     MP.state.loans = saved.loans || [];
                     MP.state.pubPartners = saved.pubPartners || {};
+                } else if (rawObj && rawObj.data) {
+                    MP.notify('Античит', 'Файл mp_save.json был изменён вручную — прогресс сброшен!');
                 }
             }
         } catch (e) {}
@@ -72,7 +80,7 @@ window.MyMP = window.MyMP || {};
     MP.saveState = function () {
         try {
             if (MP.state) {
-                fs.writeFileSync(savePath, JSON.stringify(MP.state, null, 2), 'utf8');
+                var wrap = { data: MP.state, sig: signPayload(MP.state) }; fs.writeFileSync(savePath, JSON.stringify(wrap, null, 2), 'utf8');
             }
         } catch (e) {}
     };

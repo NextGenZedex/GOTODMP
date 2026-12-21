@@ -46,7 +46,20 @@ window.MyMP = window.MyMP || {};
         if (MP.server) return MP.notify('Сеть', 'Сервер уже запущен!');
         var srvPlayers = {};
         var srvGames = (MP.topGames && MP.topGames.length > 0) ? MP.topGames.slice() : [];
-        var srvHardware = []; var srvEngines = [];
+                var fsNet = require('fs');
+        var mCachePath = 'mods/GOTODMP/market_cache.json';
+        var srvHardware = [];
+        var srvEngines = [];
+        try {
+            if (fsNet.existsSync(mCachePath)) {
+                var mc = JSON.parse(fsNet.readFileSync(mCachePath, 'utf8'));
+                if (mc && Array.isArray(mc.hw)) srvHardware = mc.hw;
+                if (mc && Array.isArray(mc.eng)) srvEngines = mc.eng;
+            }
+        } catch (e) {}
+        function saveMarketCache() {
+            try { fsNet.writeFileSync(mCachePath, JSON.stringify({ hw: srvHardware, eng: srvEngines }), 'utf8'); } catch (e) {}
+        }
         var bankPool = 0;
         MP.clients = [];
 
@@ -113,7 +126,7 @@ window.MyMP = window.MyMP || {};
                             broadcast({ type: 'players_update', players: srvPlayers, topGames: srvGames, bank: bankPool });
                             broadcast({ type: 'chat', senderName: 'Фонд', text: msg.senderName + (msg.delta > 0 ? ' внёс $' + msg.delta : ' взял страховку $' + Math.abs(msg.delta)) });
                         } else if (msg.type === 'request_world_sync') {
-                            if (MP.autoSyncWorld && MP.broadcastSaveSnapshot) {
+                            broadcast({ type: 'v6_engines_update', list: srvEngines }); broadcast({ type: 'hw_update', list: srvHardware }); if (MP.autoSyncWorld && MP.broadcastSaveSnapshot) {
                                 setTimeout(function () { MP.broadcastSaveSnapshot(true); }, 800);
                             }
                         } else if (msg.type === 'save_chunk') {
@@ -122,7 +135,7 @@ window.MyMP = window.MyMP || {};
                             srvEngines = srvEngines.filter(function (x) { return x.id !== msg.engine.id; });
                             srvEngines.unshift(msg.engine);
                             if (srvEngines.length > 20) srvEngines.length = 20;
-                            broadcast({ type: 'v6_engines_update', list: srvEngines, newEng: msg.engine }); } else if (msg.type === 'hw_release') {
+                            saveMarketCache(); broadcast({ type: 'v6_engines_update', list: srvEngines, newEng: msg.engine }); } else if (msg.type === 'hw_release') {
                             // Серверная проверка параметров устройства от читерства
                             if (msg.item) {
                                 msg.item.power = Math.max(1, Math.min(150, parseInt(msg.item.power, 10) || 1));
@@ -130,7 +143,7 @@ window.MyMP = window.MyMP || {};
                                 srvHardware.unshift(msg.item);
                             }
                             if (srvHardware.length > 25) srvHardware.length = 25;
-                            broadcast({ type: 'hw_update', list: srvHardware, newItem: msg.item }); } else if (msg.type === 'game_released') {
+                            saveMarketCache(); broadcast({ type: 'hw_update', list: srvHardware, newItem: msg.item }); } else if (msg.type === 'game_released') {
                             srvGames.push(msg.gameInfo); if (MP.yearlyGames) MP.yearlyGames.push(msg.gameInfo);
                             srvGames.sort(function (a, b) { return b.score - a.score; });
                             if (srvGames.length > 100) srvGames.length = 100;
@@ -216,7 +229,7 @@ window.MyMP = window.MyMP || {};
             } else if (msg.type === 'chat') {
                 MP.addChat(msg.senderName, msg.text);
             } else if (msg.type === 'request_world_sync') {
-                            if (MP.autoSyncWorld && MP.broadcastSaveSnapshot) {
+                            broadcast({ type: 'v6_engines_update', list: srvEngines }); broadcast({ type: 'hw_update', list: srvHardware }); if (MP.autoSyncWorld && MP.broadcastSaveSnapshot) {
                                 setTimeout(function () { MP.broadcastSaveSnapshot(true); }, 800);
                             }
                         } else if (msg.type === 'save_chunk') {
@@ -251,7 +264,7 @@ window.MyMP = window.MyMP || {};
                     MP.notify('Авто-пауза!', msg.name + ' вышел из сети — игра поставлена на паузу');
                 }
                 MP.addChat('Сеть', msg.name + ' покинул сессию');
-            } else if (msg.type === 'v3_event') { if (MP.handleV3Event) MP.handleV3Event(msg); } else if (msg.type === 'global_event') {
+            } else if (msg.type === 'v7_world_event') { if (MP.handleWorldEventMsg) MP.handleWorldEventMsg(msg); } else if (msg.type === 'v3_event') { if (MP.handleV3Event) MP.handleV3Event(msg); } else if (msg.type === 'global_event') {
                 if (MP.handleGlobalEvent) MP.handleGlobalEvent(msg);
             } else if (msg.type === 'direct_action' && msg.targetId === MP.myId) {
                 if (MP.handleAction) MP.handleAction(msg);
