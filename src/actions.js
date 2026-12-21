@@ -1,7 +1,7 @@
-MP.stats = MP.stats || { engines: 0, consoles: 0, coop: 0, stocks: 0 };
 window.MyMP = window.MyMP || {};
 
 (function (MP) {
+    MP.stats = MP.stats || { engines: 0, consoles: 0, coop: 0, stocks: 0 };
     MP.autoPauseOnLeave = true;
     MP.activeCrossover = null; // { partnerId, partnerName }
 
