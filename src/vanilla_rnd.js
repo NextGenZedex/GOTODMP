@@ -171,9 +171,7 @@ window.MyMP = window.MyMP || {};
                             id: 'gotodmp_dev_' + node.id,
                             name: device.name + ': ' + node.name + ' [' + node.year + ' г.]',
                             v: 4,
-                            canResearch: function () {
-                                return MP.unlockedDevNodes.indexOf(node.id) === -1 && (MP.getGameYear ? MP.getGameYear() >= node.year : true);
-                            },
+                            canResearch: function () { return MP.unlockedDevNodes.indexOf(node.id) === -1; }, pointsCost: node.rp,
                             category: 'Технологии',
                             categoryDisplayName: 'PC Tycoon: Железо (GOTODMP)',
                             complete: function () {

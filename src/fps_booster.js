@@ -1,66 +1,86 @@
 window.MyMP = window.MyMP || {};
 
 (function (MP) {
-    var fs = require('fs');
+    var lastPatchedYear = -1;
 
-    // 1. Ограничение всплывающих пузырей очков (Design/Tech/Bugs) до 15 на экране (+25-30% FPS в поздней игре)
-    function optimizeGameBubbles() {
-        try {
-            var bubbles = document.querySelectorAll('.pointBubble, .bugBubble, .flyingBubble');
-            if (bubbles.length > 15) {
-                var removeCount = bubbles.length - 15;
-                for (var i = 0; i < removeCount; i++) {
-                    if (bubbles[i] && bubbles[i].parentNode) {
-                        bubbles[i].parentNode.removeChild(bubbles[i]);
-                    }
+    MP.patchNativeResearch = function () {
+        if (typeof Research === 'undefined' || typeof Research.getAllItems !== 'function') return;
+        if (typeof GameManager === 'undefined' || !GameManager.company) return;
+
+        var c = GameManager.company;
+        var curYear = MP.getGameYear ? MP.getGameYear() : 1979;
+        var all = Research.getAllItems();
+        if (curYear === lastPatchedYear && all._gotodmpLastCount === all.length) return;
+        lastPatchedYear = curYear;
+        all._gotodmpLastCount = all.length;
+
+        for (var i = 0; i < all.length; i++) {
+            var item = all[i];
+            if (!item || !item.id) continue;
+            if (item.id === 'NewTopic' || item.id === 'CustomEngine' || item.id === 'Training') continue;
+
+            if (!item._gotodmpPatched) {
+                item._gotodmpPatched = true;
+                item._origName = item.name;
+                item._origCost = item.pointsCost || 15;
+                item._origCanResearch = item.canResearch || function () { return true; };
+                item._origCat = item.categoryDisplayName || item.category || '';
+
+                var unlockYear = 1979;
+                var matchYear = String(item._origName).match(/\[(\d{4})\s*г\.\]/);
+                if (matchYear) {
+                    unlockYear = parseInt(matchYear[1], 10);
+                } else if (item.releaseWeek) {
+                    unlockYear = 1979 + Math.floor(item.releaseWeek / 48);
+                } else {
+                    var lvl = item.techLevel || item.v || 1;
+                    unlockYear = 1979 + Math.max(0, (lvl - 1) * 3);
                 }
+                item._unlockYear = unlockYear;
+
+                // Разрешаем видеть и изучать любую ещё не открытую технологию сразу
+                (function (it) {
+                    it.canResearch = function (company) {
+                        if (it.id.indexOf('gotodmp_dev_') === 0) {
+                            var rawDevId = it.id.replace('gotodmp_dev_', '');
+                            if (MP.unlockedDevNodes && MP.unlockedDevNodes.indexOf(rawDevId) !== -1) return false;
+                            return true;
+                        }
+                        var doneList = (company && company.researchCompleted) ? company.researchCompleted : [];
+                        for (var k = 0; k < doneList.length; k++) {
+                            if (doneList[k].id === it.id) return false;
+                        }
+                        return true;
+                    };
+                })(item);
             }
-        } catch (e) {}
-    }
 
-    // 2. Аппаратное ускорение CSS и отключение лишних теней у модальных окон GDT
-    function injectFpsCss() {
-        if (document.getElementById('gotodmp-fps-boost')) return;
-        var st = document.createElement('style');
-        st.id = 'gotodmp-fps-boost';
-        st.textContent = [
-            '#mp-hud, .windowBorder, .dialogScreen { transform: translateZ(0); backface-visibility: hidden; }',
-            '.pointBubble, .bugBubble { will-change: transform, opacity; }'
-        ].join('\n');
-        if (document.head) document.head.appendChild(st);
-    }
+            var baseGroup = 'Игровые технологии (Движок)';
+            if (item.id.indexOf('gotodmp_dev_') === 0) {
+                baseGroup = 'PC Tycoon 2: Комплектующие и ОС';
+            } else if (item._origCat.indexOf('Общ') !== -1 || item._origCat === 'General' || item.category === 'General') {
+                baseGroup = 'Общее и Бизнес';
+            }
 
-    // 3. Асинхронная запись JSON (убирает микрофризы диска каждые 10-12 сек)
-    MP.writeJsonAsync = function (filePath, dataObj) {
-        try {
-            var str = JSON.stringify(dataObj);
-            fs.writeFile(filePath, str, 'utf8', function () {});
-        } catch (e) {}
-    };
+            var cleanTitle = String(item._origName).replace(/\s*\[\d{4}\s*г\.\]/, '');
 
-    // 4. Единый Диспетчер циклов (Master Scheduler) — распределяет фоновые проверки по фазам раз в 2 сек
-    var tickPhase = 0;
-    MP.masterSchedulerTick = function () {
-        tickPhase = (tickPhase + 1) % 6;
-
-        if (tickPhase === 0) {
-            optimizeGameBubbles();
-            if (MP.sendSync) MP.sendSync();
-        } else if (tickPhase === 1) {
-            if (MP.scanAndShareEngines) MP.scanAndShareEngines();
-        } else if (tickPhase === 2) {
-            if (MP.syncPlayerConsoles) MP.syncPlayerConsoles();
-        } else if (tickPhase === 3) {
-            if (MP.patchNativeResearch) MP.patchNativeResearch();
-        } else if (tickPhase === 4) {
-            if (MP.checkCoopPauseLock) MP.checkCoopPauseLock();
-        } else if (tickPhase === 5) {
-            if (MP.saveState) MP.saveState();
-            if (MP.saveEmpire) MP.saveEmpire();
+            if (curYear >= item._unlockYear) {
+                // Технология своего времени — стандартная цена
+                item.name = cleanTitle;
+                item.pointsCost = item._origCost;
+                item.categoryDisplayName = baseGroup;
+            } else {
+                // Технология будущего — видна сразу, но изучение заранее стоит в 2.5 - 6 раз дороже!
+                var yearsAhead = Math.max(1, item._unlockYear - curYear);
+                var mult = 2.0 + (yearsAhead * 0.5);
+                var hugeCost = Math.floor(item._origCost * mult);
+                var tag = (item.id.indexOf('gotodmp_dev_') === 0) ? 'Железо' : 'Игры';
+                item.name = '🔮 [' + tag + ' | ' + item._unlockYear + ' г.] ' + cleanTitle + ' (Прорыв)';
+                item.pointsCost = hugeCost;
+                item.categoryDisplayName = 'Технологии будущего (Раньше срока — дорого)';
+            }
         }
     };
 
-    setTimeout(injectFpsCss, 800);
-    setInterval(MP.masterSchedulerTick, 2000);
-    console.log('[GOTODMP v8.0] FPS Booster (+30% FPS) и Master Scheduler запущены!');
+    setTimeout(MP.patchNativeResearch, 1000);
 })(window.MyMP);
