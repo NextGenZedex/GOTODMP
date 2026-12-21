@@ -1,7 +1,7 @@
 {
   "id": "GOTODMP",
   "name": "GOTODMP Multiplayer v6.0",
-  "version": "8.1.1",
+  "version": "8.1.2",
   "author": "Alex",
   "description": "Полноценный мультиплеер для Game Dev Tycoon: биржа акций и движков, консоли игроков, Co-op разработка, R&D железа, шпионаж и синхронизация мира.",
   "main": "./main.js",

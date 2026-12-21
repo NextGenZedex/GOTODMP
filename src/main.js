@@ -94,6 +94,7 @@
         'mods/GOTODMP/game_fixes.js',
         // 'mods/GOTODMP/hardware.js',
         'mods/GOTODMP/vanilla_rnd.js',
+        'mods/GOTODMP/devices_core.js',
         'mods/GOTODMP/events3.js',
         'mods/GOTODMP/native_hw_ui.js',
         'mods/GOTODMP/native_net_menu.js'
