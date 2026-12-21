@@ -52,7 +52,7 @@ window.MyMP = window.MyMP || {};
         var hud = document.createElement('div');
         hud.id = 'mp-hud';
         hud.innerHTML = [
-            '<div id="mp-header"><span>GOTODMP v3.0</span><span id="mp-status" title="Нажмите для настройки сети" style="color:#ef5350;cursor:pointer;text-decoration:underline;">● Офлайн</span><span id="mp-toggle" style="cursor:pointer;padding:0 4px;">[—]</span></div>',
+            '<div id="mp-header"><span style="letter-spacing:0.5px;color:#64b5f6;">⚡ GOTODMP <b style="color:#fff;">v8.0</b></span><span id="mp-status" title="Нажмите для настройки сети" style="color:#ef5350;cursor:pointer;text-decoration:underline;">● Офлайн</span><span id="mp-toggle" style="cursor:pointer;padding:0 4px;">[—]</span></div>',
             '<div id="mp-ticker">Новости сети: ожидание подключения...</div>',
             '<div id="mp-challenge-banner" style="display:none;background:#2e2410;color:#ffd54f;font-size:11px;padding:4px 12px;border-bottom:1px solid #5c481c;"></div>',
             '<div id="mp-content">',
@@ -74,6 +74,7 @@ window.MyMP = window.MyMP || {};
             '        <button class="mp-btn orange" id="btn-bank-take">Взять $25,000</button>',
             '      </div>',
             '      <div class="mp-card"><b>Цифровые магазины и подписки:</b><div style="display:flex;gap:4px;margin-top:5px;"><input class="mp-input" id="mp-store-name" placeholder="Название (напр. Zedex Store)" style="margin:0;flex:2;"><select id="mp-store-cut" style="background:#0d1017;color:#fff;border:1px solid #323b4d;border-radius:5px;padding:4px;"><option value="15">15% комиссия</option><option value="25">25% (выше аванс)</option></select><button class="mp-btn green" id="btn-open-store" style="margin:0;">$120k</button></div><div id="mp-stores-list" style="margin-top:5px;color:#b0bec5;">Магазинов пока нет</div></div>',
+            '      <div class="mp-card"><b>Игровые выставки (GDT Expo):</b><div style="display:flex;gap:4px;margin-top:5px;"><input class="mp-input" id="mp-expo-name" placeholder="Название выставки" style="margin:0;flex:1;"><button class="mp-btn green" id="btn-host-expo" style="margin:0;">Провести ($150k)</button></div><div id="mp-expo-box" style="margin-top:5px;"></div><label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:#90caf9;cursor:pointer;"><input type="checkbox" id="chk-coop-pauselock"> Умная пауза (ставить на паузу, когда друг в меню)</label></div>',
             '      <div class="mp-card"><b>Рыночные рычаги:</b><br>',
             '        <button class="mp-btn" id="btn-trend">Сменить тренд ($80k)</button>',
             '        <button class="mp-btn" id="btn-patent">Аукцион патента ($60k+)</button><div id="mp-auction-box" style="margin-top:5px;"></div>',
@@ -197,6 +198,12 @@ window.MyMP = window.MyMP || {};
             if (inp.value.trim()) { MP.send({ type: 'chat', text: inp.value.trim() }); inp.value = ''; }
         }
         document.getElementById('btn-send-chat').onclick = sendChat;
+        var btnExpo = document.getElementById('btn-host-expo');
+        if (btnExpo) btnExpo.onclick = function () {
+            if (MP.hostGameExpo) MP.hostGameExpo(document.getElementById('mp-expo-name').value);
+        };
+        var chkPL = document.getElementById('chk-coop-pauselock');
+        if (chkPL) chkPL.onchange = function () { MP.coopPauseLock = this.checked; };
         var btnStore = document.getElementById('btn-open-store');
         if (btnStore) btnStore.onclick = function () {
             var sName = document.getElementById('mp-store-name').value;
@@ -231,7 +238,7 @@ window.MyMP = window.MyMP || {};
 
     MP.renderPlayers = function () {
         var bankEl = document.getElementById('mp-bank-val');
-        if (bankEl) bankel.textContent = MP.fmtMoney(MP.bankPool);
+        if (bankEl) bankEl.textContent = MP.fmtMoney(MP.bankPool);
         var box = document.getElementById('players-list');
         if (!box) return;
         box.innerHTML = '';
@@ -250,22 +257,22 @@ window.MyMP = window.MyMP || {};
             card.className = 'mp-card';
             card.innerHTML = [
                 '<div><b style="font-size:13px;">' + p.name + (isMe ? ' <span style="color:#66bb6a;">(Вы)</span>' : '') + '</b> <span style="color:#90a4ae;float:right;">' + p.date + '</span></div>',
-                '<div style="margin:4px 0;color:#cfd8dc;">Капитал: <b style="color:#81c784;">' + MP.fmtMoney(p.cash) + '</b> | Фанаты: ' + p.fans + ' | RP: ' + p.rp + ' | FW: ' + (p.fw || 0) + '</div>',
+                '<div style="margin:6px 0;"><span class="mp-stat-pill">💰 <b style="color:#81c784;">' + MP.fmtMoney(p.cash) + '</b></span><span class="mp-stat-pill">👥 ' + p.fans + '</span><span class="mp-stat-pill">🔬 ' + p.rp + ' RP</span><span class="mp-stat-pill">🛡️ FW ' + (p.fw || 0) + '</span></div>',
                 (p.consoleName ? '<div style="color:#ffd54f;font-size:11px;margin-bottom:3px;">🎮 Своя консоль: <b>' + (MP.esc ? MP.esc(p.consoleName) : p.consoleName) + '</b></div>' : ''),
                 devHtml,
                 !isMe ? (
-                    '<div style="margin-top:6px;border-top:1px solid #2d3648;padding-top:5px;">' +
+                    '<div style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.08);padding-top:4px;"><div class="mp-grp-title">💼 Финансы и Биржа</div>' +
                     '<button class="mp-btn green" data-act="cash" data-id="' + id + '">Перевод $</button>' +
                     '<button class="mp-btn green" data-act="rp" data-id="' + id + '">Перевод RP</button>' +
                     '<button class="mp-btn" data-act="sell_share" data-id="' + id + '">Продать 10%</button><button class="mp-btn" data-act="buy_share" data-id="' + id + '">Акции 10% ($80k)</button>' +
                     '<button class="mp-btn" data-act="loan" data-id="' + id + '">Кредит ($50k)</button>' +
-                    '<button class="mp-btn" data-act="engine" data-id="' + id + '">Движок ($40k)</button>' +
+                    '<div class="mp-grp-title">🤝 Сотрудничество</div><button class="mp-btn" data-act="engine" data-id="' + id + '">Движок ($40k)</button>' +
                     '<button class="mp-btn" data-act="publish" data-id="' + id + '">Издать ($60k)</button>' +
                     '<button class="mp-btn" data-act="rent_staff" data-id="' + id + '">Аренда ($20k)</button>' +
                     '<button class="mp-btn" data-act="franchise" data-id="' + id + '">Франшиза ($75k)</button>' +
-                    '<button class="mp-btn green" data-act="coop_dev" data-id="' + id + '">Co-op игра ($30k)</button><button class="mp-btn green" data-act="crossover" data-id="' + id + '">Кроссовер ($35k)</button>' +
+                    '<button class="mp-btn" data-act="trade_1v1" data-id="' + id + '">Обмен 1х1</button><button class="mp-btn green" data-act="coop_dev" data-id="' + id + '">Co-op игра ($30k)</button><button class="mp-btn green" data-act="crossover" data-id="' + id + '">Кроссовер ($35k)</button>' +
                     (p.consoleName ? '<button class="mp-btn orange" data-act="port_console" data-id="' + id + '">Порт на консоль ($50k)</button>' : '') +
-                    '<button class="mp-btn orange" data-act="poach" data-id="' + id + '">Переманить ($90k)</button>' +
+                    '<div class="mp-grp-title">🕵️ Шпионаж и Диверсии</div><button class="mp-btn orange" data-act="poach" data-id="' + id + '">Переманить ($90k)</button>' +
                     '<button class="mp-btn orange" data-act="spy" data-id="' + id + '">Шпион ($40k)</button>' +
                     '<button class="mp-btn red" data-act="leak" data-id="' + id + '">Слив ($70k)</button>' +
                     '<button class="mp-btn red" data-act="blackpr" data-id="' + id + '">Чёрный PR ($45k)</button>' +
@@ -281,12 +288,30 @@ window.MyMP = window.MyMP || {};
         for (var i = 0; i < btns.length; i++) {
             btns[i].onclick = function () {
                 var val = document.getElementById('mp-custom-val').value;
-                var actName = this.getAttribute('data-act'); var tId = this.getAttribute('data-id'); if (actName === 'coop_dev' && MP.joinCoopDev) { MP.joinCoopDev(tId); } else if (actName === 'buy_share' && MP.buyDynamicShare) { MP.buyDynamicShare(tId); } else if (actName === 'sell_share' && MP.sellDynamicShare) { MP.sellDynamicShare(tId); } else { MP.runAction(actName, tId, val); }
+                var actName = this.getAttribute('data-act'); var tId = this.getAttribute('data-id'); if (actName === 'trade_1v1' && MP.sendTradeOffer) {
+    var gC = prompt('Сколько денег ($) вы отдаёте?', '50000'); if (gC === null) return;
+    var wC = prompt('Сколько денег ($) хотите получить взамен?', '0'); if (wC === null) return;
+    var wS = prompt('Сколько % акций партнёра хотите получить (0, 10, 20...)?', '10'); if (wS === null) return;
+    MP.sendTradeOffer(tId, gC, 0, wC, wS);
+} else if (actName === 'coop_dev' && MP.joinCoopDev) { MP.joinCoopDev(tId); } else if (actName === 'buy_share' && MP.buyDynamicShare) { MP.buyDynamicShare(tId); } else if (actName === 'sell_share' && MP.sellDynamicShare) { MP.sellDynamicShare(tId); } else { MP.runAction(actName, tId, val); }
             };
         }
     };
 
     MP.renderMarket = function () {
+        var exBox = document.getElementById('mp-expo-box');
+        if (exBox) {
+            if (MP.activeExpo) {
+                var isMineEx = (MP.activeExpo.hostId === MP.myId);
+                exBox.innerHTML = '<div style="background:#1b3320;padding:6px;border-radius:4px;border:1px solid #4caf50;">' +
+                    '🎪 Идёт выставка: <b>' + MP.activeExpo.title + '</b> (' + MP.activeExpo.hostName + ')<br>' +
+                    (isMineEx ? '<span style="color:#a5d6a7;">Вы организатор выставки</span>' : '<button class="mp-btn orange" id="btn-join-expo">Занять стенд (' + MP.fmtMoney(MP.activeExpo.boothPrice) + ')</button>') + '</div>';
+                var bJoinEx = document.getElementById('btn-join-expo');
+                if (bJoinEx) bJoinEx.onclick = function () { if (MP.joinGameExpo) MP.joinGameExpo(); };
+            } else {
+                exBox.innerHTML = '<span style="color:#8c98a8;font-size:11px;">Активных выставок сейчас нет</span>';
+            }
+        }
         var stBox = document.getElementById('mp-stores-list');
         if (stBox) {
             var sList = MP.digitalStores || [];

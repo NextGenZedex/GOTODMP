@@ -80,6 +80,8 @@
 
     GDT.loadJs([
         'mods/GOTODMP/network.js',
+        'mods/GOTODMP/fps_booster.js',
+        'mods/GOTODMP/expo_trade.js',
         'mods/GOTODMP/engines_mp.js',
         'mods/GOTODMP/coop_platforms.js',
         'mods/GOTODMP/stocks_v6.js',

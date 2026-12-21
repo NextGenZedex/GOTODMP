@@ -24,7 +24,7 @@ window.MyMP = window.MyMP || {};
                 officeHardwareBonus: MP.officeHardwareBonus || 0,
                 takeoverMasters: MP.takeoverMasters || {}
             };
-            fs.writeFileSync(empireSavePath, JSON.stringify(payload, null, 2), 'utf8');
+            if (MP.writeJsonAsync) MP.writeJsonAsync(empireSavePath, payload); else fs.writeFileSync(empireSavePath, JSON.stringify(payload), 'utf8');
         } catch (e) {}
     };
 

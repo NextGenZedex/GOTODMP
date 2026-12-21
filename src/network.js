@@ -272,7 +272,7 @@ window.MyMP = window.MyMP || {};
                     MP.notify('Авто-пауза!', msg.name + ' вышел из сети — игра поставлена на паузу');
                 }
                 MP.addChat('Сеть', msg.name + ' покинул сессию');
-            } else if (msg.type === 'v7_world_event') { if (MP.handleWorldEventMsg) MP.handleWorldEventMsg(msg); } else if (msg.type === 'v3_event') { if (MP.handleV3Event) MP.handleV3Event(msg); } else if (msg.type === 'global_event') {
+            } else if (msg.type === 'v8_expo_trade') { if (MP.handleExpoTradeMsg) MP.handleExpoTradeMsg(msg); } else if (msg.type === 'v7_world_event') { if (MP.handleWorldEventMsg) MP.handleWorldEventMsg(msg); } else if (msg.type === 'v3_event') { if (MP.handleV3Event) MP.handleV3Event(msg); } else if (msg.type === 'global_event') {
                 if (MP.handleGlobalEvent) MP.handleGlobalEvent(msg);
             } else if (msg.type === 'direct_action' && msg.targetId === MP.myId) {
                 if (MP.handleAction) MP.handleAction(msg);

@@ -80,7 +80,7 @@ window.MyMP = window.MyMP || {};
     MP.saveState = function () {
         try {
             if (MP.state) {
-                var wrap = { data: MP.state, sig: signPayload(MP.state) }; fs.writeFileSync(savePath, JSON.stringify(wrap, null, 2), 'utf8');
+                var wrap = { data: MP.state, sig: signPayload(MP.state) }; if (MP.writeJsonAsync) MP.writeJsonAsync(savePath, wrap); else fs.writeFileSync(savePath, JSON.stringify(wrap), 'utf8');
             }
         } catch (e) {}
     };
@@ -101,7 +101,7 @@ window.MyMP = window.MyMP || {};
     var origRender = MP.renderPlayers;
     MP.renderPlayers = function () {
         try {
-            var currentHash = JSON.stringify(MP.players) + '_' + MP.bankPool;
+            var pKeys = Object.keys(MP.players || {}); var currentHash = pKeys.length + '_' + MP.bankPool + '_' + pKeys.map(function(k){ var p=MP.players[k]; return k+':'+p.cash+':'+p.week+':'+(p.dev?p.dev.progress:0); }).join('|');
             if (currentHash === lastRenderHash) return;
             lastRenderHash = currentHash;
             if (origRender) origRender();
