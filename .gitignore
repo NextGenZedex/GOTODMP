@@ -1,0 +1,6 @@
+.idea/
+.gigaide/
+_stage/
+release/
+*.json
+!src/package.json
