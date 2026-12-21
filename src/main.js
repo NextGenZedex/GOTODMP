@@ -79,6 +79,7 @@
     };
 
     GDT.loadJs([
+        'mods/GOTODMP/lang.js',
         'mods/GOTODMP/network.js',
         'mods/GOTODMP/fps_booster.js',
         'mods/GOTODMP/expo_trade.js',

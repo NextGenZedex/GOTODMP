@@ -52,7 +52,7 @@ window.MyMP = window.MyMP || {};
         var hud = document.createElement('div');
         hud.id = 'mp-hud';
         hud.innerHTML = [
-            '<div id="mp-header"><span style="letter-spacing:0.5px;color:#64b5f6;">⚡ GOTODMP <b style="color:#fff;">v8.0</b></span><span id="mp-status" title="Нажмите для настройки сети" style="color:#ef5350;cursor:pointer;text-decoration:underline;">● Офлайн</span><span id="mp-toggle" style="cursor:pointer;padding:0 4px;">[—]</span></div>',
+            '<div id="mp-header"><span style="letter-spacing:0.5px;color:#64b5f6;">⚡ GOTODMP <b style="color:#fff;">v8.0</b></span><span id="mp-status" title="Нажмите для настройки сети" style="color:#ef5350;cursor:pointer;text-decoration:underline;">● Офлайн</span><span id="mp-lang-btn" title="RU / EN" style="cursor:pointer;padding:2px 6px;background:rgba(255,255,255,0.1);border-radius:5px;font-size:11px;margin-right:4px;">🌐 RU</span><span id="mp-toggle" style="cursor:pointer;padding:0 4px;">[—]</span></div>',
             '<div id="mp-ticker">Новости сети: ожидание подключения...</div>',
             '<div id="mp-challenge-banner" style="display:none;background:#2e2410;color:#ffd54f;font-size:11px;padding:4px 12px;border-bottom:1px solid #5c481c;"></div>',
             '<div id="mp-content">',
@@ -121,6 +121,7 @@ window.MyMP = window.MyMP || {};
         };
         document.onmouseup = function () { dragging = false; };
 
+        var lBtn = document.getElementById('mp-lang-btn'); if (lBtn) lBtn.onclick = function(e){ e.stopPropagation(); if(MP.toggleLang) MP.toggleLang(); }; if (MP.applyLanguage) MP.applyLanguage();
         var collapsed = false;
         document.getElementById('mp-toggle').onclick = function () {
             collapsed = !collapsed;
@@ -211,6 +212,21 @@ window.MyMP = window.MyMP || {};
             if (MP.createDigitalStore) MP.createDigitalStore(sName, sCut);
         };
         document.getElementById('mp-chat-input').onkeydown = function (e) { if (e.keyCode === 13) sendChat(); };
+    };
+        MP.applyLanguage = function () {
+        if (!MP.t) return;
+        var lBtn = document.getElementById('mp-lang-btn');
+        if (lBtn) lBtn.textContent = '🌐 ' + MP.lang.toUpperCase();
+        var mapTabs = { players: 'tabPlayers', market: 'tabMarket', cyber: 'tabCyber', top: 'tabTop', chat: 'tabChat' };
+        var tEls = document.querySelectorAll('.mp-tab');
+        for (var i = 0; i < tEls.length; i++) {
+            var k = tEls[i].getAttribute('data-tab');
+            if (mapTabs[k] && k !== 'chat') tEls[i].textContent = MP.t(mapTabs[k]);
+        }
+        var cInp = document.getElementById('mp-chat-input');
+        if (cInp) cInp.placeholder = MP.t('chatPlaceholder');
+        var mBtn = document.getElementById('gotodmp-native-menu-btn');
+        if (mBtn) mBtn.textContent = MP.t('menuBtn');
     };
     MP.updateStatus = function (t, col) {
         var el = document.getElementById('mp-status');
