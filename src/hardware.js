@@ -6,14 +6,27 @@ window.GOTODMP = window.GOTODMP || {};
     HW.myDevices = [];
     HW.registeredPlatforms = {};
 
-    try {
-        var savedHw = JSON.parse(localStorage.getItem('gotodmp_v9_hw') || 'null');
-        if (savedHw && Array.isArray(savedHw.unlocked)) HW.unlocked = savedHw.unlocked;
-        if (savedHw && Array.isArray(savedHw.myDevices)) HW.myDevices = savedHw.myDevices;
-    } catch (e) {}
-
+        HW._lastSaveKey = null;
+    HW.getSaveKey = function () {
+        if (typeof GameManager === 'undefined' || !GameManager.company) return 'gotodmp_v9_hw_default';
+        var c = GameManager.company;
+        var raw = (c.name || 'Studio') + '_' + (c.flags && c.flags.startWeek ? c.flags.startWeek : '1');
+        return 'gotodmp_v9_hw_' + raw.replace(/[^a-zA-Z0-9а-яА-Я_]/g, '_');
+    };
+    HW.ensureSaveLoaded = function () {
+        var key = HW.getSaveKey();
+        if (HW._lastSaveKey === key) return;
+        HW._lastSaveKey = key;
+        HW.unlocked = ['cpu_1', 'con_1', 'os_1', 'mb_1'];
+        HW.myDevices = [];
+        try {
+            var savedHw = JSON.parse(localStorage.getItem(key) || 'null');
+            if (savedHw && Array.isArray(savedHw.unlocked)) HW.unlocked = savedHw.unlocked;
+            if (savedHw && Array.isArray(savedHw.myDevices)) HW.myDevices = savedHw.myDevices;
+        } catch (e) {}
+    };
     HW.save = function () {
-        try { localStorage.setItem('gotodmp_v9_hw', JSON.stringify({ unlocked: HW.unlocked, myDevices: HW.myDevices })); } catch (e) {}
+        try { localStorage.setItem(HW.getSaveKey(), JSON.stringify({ unlocked: HW.unlocked, myDevices: HW.myDevices })); } catch (e) {}
     };
 
     HW.catalog = {
@@ -49,7 +62,7 @@ window.GOTODMP = window.GOTODMP || {};
         return null;
     };
 
-    HW.unlockNode = function (nodeId) {
+    HW.unlockNode = function (nodeId) { HW.ensureSaveLoaded();
         var c = GameManager.company;
         if (!c || HW.unlocked.indexOf(nodeId) !== -1) return;
         var target = null;
@@ -68,7 +81,7 @@ window.GOTODMP = window.GOTODMP || {};
         if (App.UI.refreshAll) App.UI.refreshAll();
     };
 
-    HW.buildDevice = function (catKey, nodeId, title) {
+    HW.buildDevice = function (catKey, nodeId, title) { HW.ensureSaveLoaded();
         var c = GameManager.company;
         var cat = HW.catalog[catKey];
         if (!c || !cat) return;
@@ -92,7 +105,7 @@ window.GOTODMP = window.GOTODMP || {};
         App.toast('Релиз устройства!', cat.name + ' «' + name + '» вышел на рынок!', 'ok');
         if (App.UI.refreshAll) App.UI.refreshAll();
     };
-    HW.monthlyTick = function () {
+    HW.monthlyTick = function () { HW.ensureSaveLoaded();
         if (typeof GameManager === 'undefined' || !GameManager.company) return;
         var c = GameManager.company;
         if ((c.currentWeek % 4) !== 0) return;

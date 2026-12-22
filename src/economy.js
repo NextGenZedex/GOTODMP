@@ -6,12 +6,11 @@ window.GOTODMP = window.GOTODMP || {};
     Eco.activeStore = null;
     Eco.activeCoop = null;
     Eco.activeRemaster = null;
-    Eco.activeCrossover = null;
-    Eco.loans = [];
+    Eco.storeLockedUntilRelease = false;
     Eco.sharedEngineIds = {};
 
     Eco.eraPrice = function (base) {
-        var yr = App.getGameYear ? App.getGameYear() : 1979;
+        var yr = App.State.worldYear || (App.getGameYear ? App.getGameYear() : 1979);
         var m = 1.0;
         if (yr >= 2010) m = 9.5;
         else if (yr >= 2002) m = 5.0;
@@ -20,12 +19,11 @@ window.GOTODMP = window.GOTODMP || {};
         return Math.floor(base * m);
     };
 
-    // Антимонопольный коэффициент (сдерживает эффект "снежного кома" у лидера)
     Eco.applyAntiMonopoly = function (rawIncome) {
         if (typeof GameManager === 'undefined' || !GameManager.company) return rawIncome;
         var cash = GameManager.company.cash || 0;
-        if (cash > 25000000) return Math.floor(rawIncome * 0.55); // Налог 45% для мега-корпораций
-        if (cash > 8000000) return Math.floor(rawIncome * 0.75);  // Налог 25% для крупных холдингов
+        if (cash > 25000000) return Math.floor(rawIncome * 0.55);
+        if (cash > 8000000) return Math.floor(rawIncome * 0.75);
         return rawIncome;
     };
 
@@ -35,30 +33,44 @@ window.GOTODMP = window.GOTODMP || {};
         return Math.floor(base * mult);
     };
 
+    Eco.getMyShareIn = function (targetId) {
+        var led = App.State.sharesLedger || {};
+        return (led[targetId] && led[targetId][App.State.myId]) ? led[targetId][App.State.myId] : (App.State.shares[targetId] || 0);
+    };
+
+    Eco.getTotalSoldOf = function (targetId) {
+        var led = App.State.sharesLedger || {};
+        if (!led[targetId]) return 0;
+        var sum = 0;
+        for (var buyer in led[targetId]) sum += (led[targetId][buyer] || 0);
+        return sum;
+    };
+
     Eco.buyShare = function (targetId) {
         var c = GameManager.company;
-        if (!c) return;
-        if ((App.State.shares[targetId] || 0) >= 100) return App.toast(App.t('toastInfo'), 'Вы уже владеете 100% акций!', 'info');
+        if (!c || targetId === App.State.myId) return;
+        if (Eco.getTotalSoldOf(targetId) + 10 > 80) {
+            return App.toast(App.t('toastInfo'), 'Выкуплено максимум 80% акций (20% у основателя)!', 'info');
+        }
         var price = Eco.getStockPrice(targetId);
         if (c.cash < price) return App.toast(App.t('toastErr'), App.t('noCash') + App.fmtMoney(price), 'err');
 
         c.adjustCash(-price, 'Покупка 10% акций');
-        App.State.shares[targetId] = (App.State.shares[targetId] || 0) + 10;
-        App.Net.sendReliable({ type: 'direct_action', targetId: targetId, action: 'share_bought', amount: price });
-        App.toast('Биржа акций', 'Куплено 10% за ' + App.fmtMoney(price) + ' (доля: ' + App.State.shares[targetId] + '%)', 'ok');
-        if (App.UI.refreshAll) App.UI.refreshAll();
+        App.State.shares[targetId] = Eco.getMyShareIn(targetId) + 10;
+        App.Net.sendReliable({ type: 'share_tx', op: 'buy', targetId: targetId, deltaPct: 10, price: price });
+        App.toast('Биржа акций', 'Покупка 10% за ' + App.fmtMoney(price) + ' отправлена', 'ok');
     };
 
     Eco.sellShare = function (targetId) {
         var c = GameManager.company;
         if (!c) return;
-        var owned = App.State.shares[targetId] || 0;
+        var owned = Eco.getMyShareIn(targetId);
         if (owned < 10) return App.toast(App.t('toastErr'), 'У вас нет акций этой студии!', 'err');
         var price = Math.floor(Eco.getStockPrice(targetId) * 0.92);
         App.State.shares[targetId] = owned - 10;
         c.adjustCash(price, 'Продажа 10% акций');
+        App.Net.sendReliable({ type: 'share_tx', op: 'sell', targetId: targetId, deltaPct: 10, price: price });
         App.toast('Биржа акций', 'Продано 10% за ' + App.fmtMoney(price), 'ok');
-        if (App.UI.refreshAll) App.UI.refreshAll();
     };
 
     Eco.scanEngines = function () {
@@ -113,12 +125,19 @@ window.GOTODMP = window.GOTODMP || {};
     Eco.signStoreDeal = function (storeId) {
         var c = GameManager.company;
         if (!c || !c.currentGame) return App.toast(App.t('toastErr'), 'Сначала начните разработку игры!', 'err');
+        if ((c.currentGame.progress || 0) < 0.30) {
+            return App.toast(App.t('toastErr'), 'Доведите разработку игры минимум до 30% для аванса магазина!', 'err');
+        }
+        if (Eco.storeLockedUntilRelease || Eco.activeStore) {
+            return App.toast(App.t('toastErr'), 'Контракт уже взят! Сначала выпустите текущую игру.', 'err');
+        }
         var st = App.State.stores.filter(function (x) { return x.id === storeId; })[0];
-        if (!st || st.ownerId === App.State.myId || Eco.activeStore) return;
+        if (!st || st.ownerId === App.State.myId) return;
 
         c.adjustCash(st.advance, 'Аванс магазина «' + st.name + '»');
         c.currentGame.hype = (c.currentGame.hype || 0) + 25;
         Eco.activeStore = st;
+        Eco.storeLockedUntilRelease = true;
         App.Net.sendReliable({ type: 'direct_action', targetId: st.ownerId, action: 'store_advance', amount: st.advance, storeName: st.name, gameTitle: c.currentGame.title });
         App.toast('Контракт подписан', 'Аванс ' + App.fmtMoney(st.advance) + ' от «' + st.name + '»!', 'ok');
     };
@@ -177,14 +196,18 @@ window.GOTODMP = window.GOTODMP || {};
         if (!c) return;
         var gC = Math.max(0, parseInt(giveCash, 10) || 0);
         var wC = Math.max(0, parseInt(wantCash, 10) || 0);
-        var wS = Math.max(0, Math.min(100, parseInt(wantShare, 10) || 0));
+        var wS = Math.max(0, Math.min(80, parseInt(wantShare, 10) || 0));
         if (c.cash < gC) return App.toast(App.t('toastErr'), App.t('noCash') + App.fmtMoney(gC), 'err');
+        if (wS > 0 && (Eco.getTotalSoldOf(targetId) + wS > 80)) {
+            return App.toast(App.t('toastErr'), 'У студии недостаточно свободных акций (лимит 80%)!', 'err');
+        }
         App.Net.sendReliable({ type: 'direct_action', targetId: targetId, action: 'trade_offer', giveCash: gC, wantCash: wC, wantShare: wS });
         App.toast('Сделка отправлена', 'Ожидаем ответа партнёра...', 'info');
     };
     Eco.onGameRelease = function (game, avgScore, baseRev) {
         var c = GameManager.company;
         if (!c) return;
+        Eco.storeLockedUntilRelease = false;
 
         if (Eco.activeEngine) {
             var eng = Eco.activeEngine; Eco.activeEngine = null;
@@ -227,8 +250,7 @@ window.GOTODMP = window.GOTODMP || {};
             var curP = (typeof GameManager.isPaused === 'function') ? GameManager.isPaused() : Boolean(GameManager.paused);
             if (msg.paused !== curP && typeof GameManager.togglePause === 'function') GameManager.togglePause();
         } else if (msg.event === 'unified_start') {
-            c.cash = 70000; c.fans = 0; c.researchPoints = 10;
-            App.State.shares = {};
+            c.cash = 70000; c.fans = 0; c.researchPoints = 10; App.State.shares = {};
             App.toast('Единый старт', 'Все студии начали с $70,000!', 'info');
         } else if (msg.event === 'expo_start') {
             App.State.activeExpo = { hostId: msg.senderId, hostName: msg.senderName, title: msg.title, boothPrice: msg.boothPrice };
@@ -243,12 +265,13 @@ window.GOTODMP = window.GOTODMP || {};
         if (!c) return;
         var netAmt = Eco.applyAntiMonopoly(msg.amount || 0);
 
-        if (msg.action === 'send_cash') {
-            c.adjustCash(msg.amount, 'Перевод от ' + msg.senderName);
-            App.toast('Перевод получен', msg.senderName + ' отправила ' + App.fmtMoney(msg.amount), 'ok');
-        } else if (msg.action === 'share_bought') {
-            c.adjustCash(msg.amount, 'Продажа 10% акций');
-            App.toast('Инвестиция', msg.senderName + ' купила 10% акций (+' + App.fmtMoney(msg.amount) + ')', 'ok');
+        if (msg.action === 'dividend_payout') {
+            App.State.stats.stocks += netAmt;
+            c.adjustCash(netAmt, 'Дивиденды (' + msg.share + '%) за «' + msg.gameTitle + '»');
+            App.toast('Дивиденды по акциям', '+' + App.fmtMoney(netAmt) + ' от ' + msg.senderName + ' (' + msg.share + '%)', 'ok');
+        } else if (msg.action === 'share_sold_notice') {
+            c.adjustCash(msg.amount, 'Выпуск акций (' + msg.pct + '%)');
+            App.toast('Инвестиция', msg.senderName + ' выкупила ' + msg.pct + '% акций (+' + App.fmtMoney(msg.amount) + ')', 'ok');
         } else if (msg.action === 'engine_licensed' || msg.action === 'engine_royalty') {
             App.State.stats.engines += netAmt;
             c.adjustCash(netAmt, 'Доход от движка (' + msg.senderName + ')');
@@ -280,28 +303,16 @@ window.GOTODMP = window.GOTODMP || {};
             var desc = msg.senderName + ' предлагает обмен: вы получите ' + App.fmtMoney(msg.giveCash) + ', отдадите ' + App.fmtMoney(msg.wantCash) + ' и ' + msg.wantShare + '% акций.';
             App.UI.showConfirm('Прямой обмен 1х1', desc, function () {
                 if (c.cash < msg.wantCash) return App.toast(App.t('toastErr'), App.t('noCash') + App.fmtMoney(msg.wantCash), 'err');
+                if (msg.wantShare > 0 && (Eco.getTotalSoldOf(App.State.myId) + msg.wantShare > 80)) {
+                    return App.toast(App.t('toastErr'), 'Недостаточно свободных акций (лимит 80%)!', 'err');
+                }
                 c.adjustCash(msg.giveCash - msg.wantCash, 'Сделка 1х1 с ' + msg.senderName);
-                App.Net.sendReliable({ type: 'direct_action', targetId: msg.senderId, action: 'trade_accepted', giveCash: msg.giveCash, wantCash: msg.wantCash, wantShare: msg.wantShare });
+                App.Net.sendReliable({ type: 'share_tx', op: 'trade_grant', buyerId: msg.senderId, targetId: App.State.myId, deltaPct: msg.wantShare, giveCash: msg.giveCash, wantCash: msg.wantCash });
                 App.toast('Обмен завершён!', 'Сделка с ' + msg.senderName + ' выполнена', 'ok');
             });
         } else if (msg.action === 'trade_accepted') {
             c.adjustCash(msg.wantCash - msg.giveCash, 'Сделка 1х1 с ' + msg.senderName);
-            if (msg.wantShare > 0) App.State.shares[msg.senderId] = Math.min(100, (App.State.shares[msg.senderId] || 0) + msg.wantShare);
             App.toast('Обмен принят!', msg.senderName + ' подтвердила сделку!', 'ok');
-        }
-    };
-
-    Eco.onPartnerRelease = function (gameInfo) {
-        if (!gameInfo || !gameInfo.ownerId || gameInfo.ownerId === App.State.myId) return;
-        var share = App.State.shares[gameInfo.ownerId] || 0;
-        if (share <= 0 || typeof GameManager === 'undefined' || !GameManager.company) return;
-        var sc = parseFloat(gameInfo.score) || 5.0;
-        if (sc < 5.0) return;
-        var payout = Eco.applyAntiMonopoly(Math.floor(Eco.eraPrice(Math.floor(15000 * (sc / 5.0))) * (share / 100)));
-        if (payout > 0) {
-            App.State.stats.stocks += payout;
-            GameManager.company.adjustCash(payout, 'Дивиденды (' + share + '%) за «' + gameInfo.title + '»');
-            App.toast('Дивиденды по акциям', '+' + App.fmtMoney(payout) + ' от ' + gameInfo.company, 'ok');
         }
     };
 })(window.GOTODMP);

@@ -19,7 +19,7 @@ $coreRaw = [System.IO.File]::ReadAllText($corePath, [System.Text.Encoding]::UTF8
 [System.IO.File]::WriteAllText($corePath, $coreRaw, $utf8NoBom)
 
 $uiPath = Join-Path $srcDir "ui.js"
-$uiRaw = [System.IO.File]::ReadAllText($uiPath, [System.Text.Encoding]::UTF8) -replace "v9\.0\.[0-9]+", "v$Version"
+$uiRaw = [System.IO.File]::ReadAllText($uiPath, [System.Text.Encoding]::UTF8) -replace "v9\.[0-9]+\.[0-9]+", "v$Version"
 [System.IO.File]::WriteAllText($uiPath, $uiRaw, $utf8NoBom)
 
 # 2. Запускаем глубокие автотесты

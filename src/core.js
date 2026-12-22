@@ -1,5 +1,5 @@
 window.GOTODMP = window.GOTODMP || {
-    version: '9.0.4',
+    version: '9.1.0',
     Net: {},
     Eco: {},
     HW: {},
@@ -11,7 +11,7 @@ window.GOTODMP = window.GOTODMP || {
         engines: [],
         stores: [],
         hardware: [],
-        bankPool: 0,
+        bankPool: 0, worldYear: 1979, sharesLedger: {},
         worldEvent: null,
         activeAuction: null,
         activeExpo: null,

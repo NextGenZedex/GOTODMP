@@ -14,23 +14,16 @@ window.GOTODMP = window.GOTODMP || {};
     Net.reconnectTimer = null;
     Net.autoPauseOnLeave = true;
 
-    var pendingAcks = {}; // { msgId: { payload, attempts, timer } }
-    var processedMsgIds = {}; // Защита от дублирования при повторе пакета
+    var pendingAcks = {};
+    var processedMsgIds = {};
 
     function encodeFrame(str) {
         var payload = Buffer.from(str, 'utf8');
         var len = payload.length;
         var header;
-        if (len <= 125) {
-            header = Buffer.alloc(2);
-            header[0] = 0x81; header[1] = len;
-        } else if (len <= 65535) {
-            header = Buffer.alloc(4);
-            header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2);
-        } else {
-            header = Buffer.alloc(10);
-            header[0] = 0x81; header[1] = 127; header.writeUInt32BE(0, 2); header.writeUInt32BE(len, 6);
-        }
+        if (len <= 125) { header = Buffer.alloc(2); header[0] = 0x81; header[1] = len; }
+        else if (len <= 65535) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2); }
+        else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeUInt32BE(0, 2); header.writeUInt32BE(len, 6); }
         return Buffer.concat([header, payload]);
     }
 
@@ -54,13 +47,8 @@ window.GOTODMP = window.GOTODMP || {};
         if (Net.server) return App.toast(App.t('toastInfo'), 'Сервер уже запущен!', 'info');
         var worldFile = 'mods/GOTODMP/world_state.json';
         var srvState = {
-            players: {},
-            topGames: [],
-            engines: [],
-            stores: [],
-            hardware: [],
-            bankPool: 0,
-            stockMults: {}
+            players: {}, topGames: [], engines: [], stores: [], hardware: [],
+            bankPool: 0, stockMults: {}, sharesLedger: {}, worldYear: 1979
         };
         try {
             if (fs.existsSync(worldFile)) {
@@ -72,18 +60,16 @@ window.GOTODMP = window.GOTODMP || {};
                     srvState.hardware = loaded.hardware || [];
                     srvState.bankPool = loaded.bankPool || 0;
                     srvState.stockMults = loaded.stockMults || {};
+                    srvState.sharesLedger = loaded.sharesLedger || {};
                 }
             }
         } catch (e) {}
 
         function saveSrvWorld() {
             var snap = {
-                topGames: srvState.topGames,
-                engines: srvState.engines,
-                stores: srvState.stores,
-                hardware: srvState.hardware,
-                bankPool: srvState.bankPool,
-                stockMults: srvState.stockMults
+                topGames: srvState.topGames, engines: srvState.engines, stores: srvState.stores,
+                hardware: srvState.hardware, bankPool: srvState.bankPool, stockMults: srvState.stockMults,
+                sharesLedger: srvState.sharesLedger
             };
             fs.writeFile(worldFile, JSON.stringify(snap), 'utf8', function () {});
         }
@@ -93,36 +79,46 @@ window.GOTODMP = window.GOTODMP || {};
             Net.clients.forEach(function (c) { try { c.sock.write(frame); } catch (e) {} });
         }
 
+        function computeWorldYear() {
+            var sum = 0, cnt = 0;
+            for (var pid in srvState.players) {
+                var w = srvState.players[pid].week || 1;
+                sum += 1979 + Math.floor((w - 1) / 48);
+                cnt++;
+            }
+            srvState.worldYear = cnt > 0 ? Math.floor(sum / cnt) : 1979;
+        }
+
         function syncAllState() {
+            computeWorldYear();
             broadcast({
-                type: 'world_sync',
-                players: srvState.players,
-                topGames: srvState.topGames,
-                engines: srvState.engines,
-                stores: srvState.stores,
-                hardware: srvState.hardware,
-                bankPool: srvState.bankPool,
-                stockMults: srvState.stockMults
+                type: 'world_sync', players: srvState.players, topGames: srvState.topGames,
+                engines: srvState.engines, stores: srvState.stores, hardware: srvState.hardware,
+                bankPool: srvState.bankPool, stockMults: srvState.stockMults,
+                sharesLedger: srvState.sharesLedger, worldYear: srvState.worldYear
             });
         }
 
+        function getSoldSum(targetId) {
+            var book = srvState.sharesLedger[targetId] || {};
+            var s = 0;
+            for (var k in book) s += (book[k] || 0);
+            return s;
+        }
         Net.clients = [];
         var cleanupTimer = setInterval(function () {
-            var now = Date.now();
-            var changed = false;
+            var now = Date.now(), changed = false;
             for (var pid in srvState.players) {
                 if (srvState.players[pid].lastSeen && (now - srvState.players[pid].lastSeen) > 15000) {
-                    delete srvState.players[pid];
-                    changed = true;
+                    delete srvState.players[pid]; changed = true;
                 }
             }
             if (changed) syncAllState();
         }, 5000);
 
-        Net.server = http.createServer(function (req, res) { res.writeHead(200); res.end('GOTODMP v9'); });
+        Net.server = http.createServer(function (req, res) { res.writeHead(200); res.end('GOTODMP v9.1'); });
         Net.server.on('error', function (err) {
-            clearInterval(cleanupTimer);
-            Net.server = null;
+            clearInterval(cleanupTimer); Net.server = null;
             if (err.code === 'EADDRINUSE') Net.startHost(port + 1);
             else App.toast(App.t('toastErr'), err.message, 'err');
         });
@@ -130,7 +126,7 @@ window.GOTODMP = window.GOTODMP || {};
             var accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
             sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
 
-            var cObj = { sock: sock, id: null, buf: Buffer.alloc(0), lastCash: null, lastWeek: null };
+            var cObj = { sock: sock, id: null, buf: Buffer.alloc(0), lastCash: null, lastWeek: null, lastReleaseTs: 0 };
             Net.clients.push(cObj);
 
             sock.on('data', function (chunk) {
@@ -155,6 +151,27 @@ window.GOTODMP = window.GOTODMP || {};
                             msg.data.lastSeen = Date.now();
                             srvState.players[cObj.id] = msg.data;
                             syncAllState();
+                        } else if (msg.type === 'share_tx') {
+                            var tid = msg.targetId;
+                            if (!srvState.sharesLedger[tid]) srvState.sharesLedger[tid] = {};
+                            if (msg.op === 'buy') {
+                                var pct = Math.min(80, Math.max(0, parseInt(msg.deltaPct, 10) || 0));
+                                if (getSoldSum(tid) + pct <= 80) {
+                                    srvState.sharesLedger[tid][cObj.id] = (srvState.sharesLedger[tid][cObj.id] || 0) + pct;
+                                    broadcast({ type: 'direct_action', targetId: tid, senderId: cObj.id, senderName: msg.senderName, action: 'share_sold_notice', amount: msg.price, pct: pct });
+                                }
+                            } else if (msg.op === 'sell') {
+                                var spct = Math.max(0, parseInt(msg.deltaPct, 10) || 0);
+                                var cur = srvState.sharesLedger[tid][cObj.id] || 0;
+                                srvState.sharesLedger[tid][cObj.id] = Math.max(0, cur - spct);
+                            } else if (msg.op === 'trade_grant') {
+                                var tpct = Math.min(80, Math.max(0, parseInt(msg.deltaPct, 10) || 0));
+                                if (getSoldSum(tid) + tpct <= 80) {
+                                    srvState.sharesLedger[tid][msg.buyerId] = (srvState.sharesLedger[tid][msg.buyerId] || 0) + tpct;
+                                    broadcast({ type: 'direct_action', targetId: msg.buyerId, senderId: cObj.id, senderName: msg.senderName, action: 'trade_accepted', giveCash: msg.giveCash, wantCash: msg.wantCash });
+                                }
+                            }
+                            saveSrvWorld(); syncAllState();
                         } else if (msg.type === 'bank_op') {
                             srvState.bankPool = Math.max(0, srvState.bankPool + (parseInt(msg.delta, 10) || 0));
                             saveSrvWorld(); syncAllState();
@@ -175,18 +192,37 @@ window.GOTODMP = window.GOTODMP || {};
                             }
                             saveSrvWorld(); syncAllState();
                         } else if (msg.type === 'game_released') {
+                            var now = Date.now();
+                            if ((now - cObj.lastReleaseTs) < 12000) return;
+                            cObj.lastReleaseTs = now;
+                            var sc = Math.max(1.0, Math.min(10.0, parseFloat(msg.gameInfo.score) || 5.0));
+                            msg.gameInfo.score = sc.toFixed(1);
+                            msg.gameInfo.ownerId = cObj.id;
+
                             srvState.topGames.push(msg.gameInfo);
                             srvState.topGames.sort(function (a, b) { return parseFloat(b.score) - parseFloat(a.score); });
                             if (srvState.topGames.length > 50) srvState.topGames.length = 50;
-                            var sc = parseFloat(msg.gameInfo.score) || 5.0;
-                            var curM = srvState.stockMults[msg.senderId] || 1.0;
+
+                            var curM = srvState.stockMults[cObj.id] || 1.0;
                             if (sc >= 8.5) curM = Math.min(4.0, curM * 1.25);
                             else if (sc >= 7.0) curM = Math.min(4.0, curM * 1.08);
                             else if (sc < 5.0) curM = Math.max(0.4, curM * 0.80);
-                            srvState.stockMults[msg.senderId] = Number(curM.toFixed(2));
-                            saveSrvWorld(); syncAllState(); broadcast(msg);
+                            srvState.stockMults[cObj.id] = Number(curM.toFixed(2));
+
+                            var holders = srvState.sharesLedger[cObj.id] || {};
+                            var yrMult = srvState.worldYear >= 2010 ? 9.5 : (srvState.worldYear >= 2002 ? 5.0 : (srvState.worldYear >= 1994 ? 2.5 : (srvState.worldYear >= 1986 ? 1.5 : 1.0)));
+                            for (var holderId in holders) {
+                                var pct = holders[holderId] || 0;
+                                if (pct > 0 && holderId !== cObj.id && sc >= 5.0) {
+                                    var divAmt = Math.floor(15000 * yrMult * (sc / 5.0) * (pct / 100));
+                                    if (divAmt > 0) {
+                                        broadcast({ type: 'direct_action', targetId: holderId, senderId: cObj.id, senderName: msg.gameInfo.company, action: 'dividend_payout', amount: divAmt, share: pct, gameTitle: msg.gameInfo.title });
+                                    }
+                                }
+                            }
+                            saveSrvWorld(); syncAllState();
                         } else if (msg.type === 'global_event' && msg.event === 'unified_start') {
-                            srvState.bankPool = 0; srvState.stockMults = {};
+                            srvState.bankPool = 0; srvState.stockMults = {}; srvState.sharesLedger = {};
                             saveSrvWorld(); syncAllState(); broadcast(msg);
                         } else {
                             broadcast(msg);
@@ -234,11 +270,8 @@ window.GOTODMP = window.GOTODMP || {};
         Net.socket.onerror = function () {};
         Net.socket.onmessage = function (ev) {
             var msg = JSON.parse(ev.data);
-
             if (msg.type === 'ack' && msg.targetId === App.State.myId && pendingAcks[msg.ackId]) {
-                clearInterval(pendingAcks[msg.ackId].timer);
-                delete pendingAcks[msg.ackId];
-                return;
+                clearInterval(pendingAcks[msg.ackId].timer); delete pendingAcks[msg.ackId]; return;
             }
             if (msg.requireAck && msg.targetId === App.State.myId && msg.msgId) {
                 Net.send({ type: 'ack', targetId: msg.senderId, ackId: msg.msgId });
@@ -254,12 +287,15 @@ window.GOTODMP = window.GOTODMP || {};
                 App.State.hardware = msg.hardware || [];
                 App.State.bankPool = msg.bankPool || 0;
                 App.State.stockMults = msg.stockMults || {};
+                App.State.sharesLedger = msg.sharesLedger || {};
+                App.State.worldYear = msg.worldYear || 1979;
+                for (var tid in App.State.sharesLedger) {
+                    App.State.shares[tid] = App.State.sharesLedger[tid][App.State.myId] || 0;
+                }
                 if (App.HW.syncConsoles) App.HW.syncConsoles();
                 if (App.UI.refreshAll) App.UI.refreshAll();
             } else if (msg.type === 'chat') {
                 if (App.UI.addChat) App.UI.addChat(msg.senderName, msg.text);
-            } else if (msg.type === 'game_released') {
-                if (App.Eco.onPartnerRelease) App.Eco.onPartnerRelease(msg.gameInfo);
             } else if (msg.type === 'cheat_alert') {
                 if (App.UI.addChat) App.UI.addChat('Античит', 'Подозрительный скачок капитала у ' + msg.name);
                 if (msg.targetId === App.State.myId && GameManager.company) {
@@ -281,7 +317,6 @@ window.GOTODMP = window.GOTODMP || {};
             }
         };
     };
-
     Net.send = function (obj) {
         if (Net.socket && Net.socket.readyState === window.WebSocket.OPEN) {
             obj.senderId = App.State.myId;
@@ -307,22 +342,18 @@ window.GOTODMP = window.GOTODMP || {};
 
     Net.sendSync = function () {
         if (typeof GameManager === 'undefined' || !GameManager.company) return;
-        var c = GameManager.company;
-        var w = c.currentWeek || 1;
-        var devInfo = null;
+        var c = GameManager.company, w = c.currentWeek || 1, devInfo = null;
         if (c.currentGame) {
             devInfo = {
-                title: c.currentGame.title,
-                genre: c.currentGame.genre ? c.currentGame.genre.name : '',
-                progress: Math.min(100, Math.floor((c.currentGame.progress || 0) * 100)),
-                bugs: c.currentGame.bugs || 0
+                title: c.currentGame.title, genre: c.currentGame.genre ? c.currentGame.genre.name : '',
+                progress: Math.min(100, Math.floor((c.currentGame.progress || 0) * 100)), bugs: c.currentGame.bugs || 0
             };
         }
         Net.send({
             type: 'sync_state',
             data: {
                 id: App.State.myId, isHost: Boolean(Net.server), name: c.name, cash: c.cash, fans: c.fans, rp: c.researchPoints,
-                week: w, fw: App.State.firewall, consoleName: App.HW.getMyConsole ? App.HW.getMyConsole() : null,
+                week: w, consoleName: App.HW.getMyConsole ? App.HW.getMyConsole() : null,
                 dev: devInfo, date: 'Год ' + (Math.floor((w - 1) / 48) + 1) + ', Нед ' + (((w - 1) % 48) + 1)
             }
         });
