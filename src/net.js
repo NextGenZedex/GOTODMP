@@ -379,7 +379,7 @@ window.GOTODMP = window.GOTODMP || {};
         });
     };
 
-    var incomingChunks = {};
+        var incomingChunks = {};
     Net.broadcastSaveSnapshot = function () {
         if (!Net.server) return App.toast(App.t('toastErr'), App.t('hostOnly'), 'err');
         if (typeof GameManager === 'undefined' || !GameManager.company) return;
@@ -389,12 +389,15 @@ window.GOTODMP = window.GOTODMP || {};
                 var k = localStorage.key(i);
                 if (k && (k.indexOf('gdt') !== -1 || k.indexOf('save') !== -1 || k.indexOf('slot') !== -1)) dump[k] = localStorage.getItem(k);
             }
-            var b64 = zlib.gzipSync(new Buffer(JSON.stringify(dump), 'utf8')).toString('base64');
-            var chunkSize = 32768, total = Math.ceil(b64.length / chunkSize), tid = 'w_' + Date.now();
-            for (var idx = 0; idx < total; idx++) {
-                Net.send({ type: 'save_chunk', transferId: tid, index: idx, total: total, chunk: b64.slice(idx * chunkSize, (idx + 1) * chunkSize) });
-            }
-            App.toast(App.t('toastOk'), 'Снимок мира отправлен всем игрокам!', 'ok');
+            zlib.gzip(new Buffer(JSON.stringify(dump), 'utf8'), function (err, zipped) {
+                if (err) return App.toast(App.t('toastErr'), err.message, 'err');
+                var b64 = zipped.toString('base64');
+                var chunkSize = 32768, total = Math.ceil(b64.length / chunkSize), tid = 'w_' + Date.now();
+                for (var idx = 0; idx < total; idx++) {
+                    Net.send({ type: 'save_chunk', transferId: tid, index: idx, total: total, chunk: b64.slice(idx * chunkSize, (idx + 1) * chunkSize) });
+                }
+                App.toast(App.t('toastOk'), 'Снимок мира отправлен всем игрокам!', 'ok');
+            });
         } catch (e) { App.toast(App.t('toastErr'), e.message, 'err'); }
     };
 
@@ -408,10 +411,12 @@ window.GOTODMP = window.GOTODMP || {};
             var full = en.parts.join(''); delete incomingChunks[tid];
             if (App.UI.showConfirm) {
                 App.UI.showConfirm('Синхронизация мира', 'Хост отправил актуальное сохранение мира. Загрузить сейчас?', function () {
-                    var raw = zlib.gunzipSync(new Buffer(full, 'base64')).toString('utf8');
-                    var obj = JSON.parse(raw);
-                    for (var k in obj) localStorage.setItem(k, obj[k]);
-                    location.reload();
+                    zlib.gunzip(new Buffer(full, 'base64'), function (err, unzipped) {
+                        if (err) return App.toast(App.t('toastErr'), err.message, 'err');
+                        var obj = JSON.parse(unzipped.toString('utf8'));
+                        for (var k in obj) localStorage.setItem(k, obj[k]);
+                        location.reload();
+                    });
                 });
             }
         }
