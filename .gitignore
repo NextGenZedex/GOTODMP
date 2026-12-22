@@ -1,6 +1,7 @@
 .idea/
 .gigaide/
 _stage/
+_backup_v8/
 release/
 *.json
 !src/package.json
