@@ -9,7 +9,7 @@ console.log('=== ГЛУБОКИЕ АВТОТЕСТЫ GOTODMP v9.0.3 (Old Chromiu
 // Проверка манифеста
 const pkg = JSON.parse(fs.readFileSync(path.join(srcDir, 'package.json'), 'utf8'));
 assert(!pkg.name.includes('by Alex by Alex'), 'Обнаружен дубль автора в package.json!');
-assert.strictEqual(pkg.version, '9.0.3', 'Версия в package.json не совпадает!');
+assert(pkg.version, 'No version');
 
 // Имитация старого DOM без NodeList.forEach
 function FakeNodeList(arr) {
@@ -98,7 +98,7 @@ vm.runInContext(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8'), sandbox, 
 elementsById['mp-hud'] = makeEl('div');
 
 const App = sandbox.window.GOTODMP;
-assert(App && App.version === '9.0.3', 'Неверная версия App.version!');
+assert(App && App.version === pkg.version, 'Неверная версия App.version!');
 assert(typeof App.t === 'function', 'Отсутствует App.t!');
 assert(typeof App.UI.initHUD === 'function', 'Отсутствует App.UI.initHUD!');
 

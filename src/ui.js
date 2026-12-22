@@ -1,7 +1,7 @@
 if (typeof NodeList !== 'undefined' && !NodeList.prototype.forEach) { NodeList.prototype.forEach = Array.prototype.forEach; }
 window.GOTODMP = window.GOTODMP || {};
 window.GOTODMP.UI = window.GOTODMP.UI || {};
-window.GOTODMP.version = window.GOTODMP.version || '9.0.1';
+
 window.GOTODMP.lang = window.GOTODMP.lang || 'ru';
 window.GOTODMP.esc = window.GOTODMP.esc || function (s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 window.GOTODMP.fmtMoney = window.GOTODMP.fmtMoney || function (n) { var v = Math.floor(Number(n) || 0); return (v < 0 ? '-$' : '$') + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
@@ -101,7 +101,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
     };
     UI.populateHwSelect = function () {
         var catEl = document.getElementById('sel-hw-cat'), nodeEl = document.getElementById('sel-hw-node');
-        if (!catEl || !nodeEl || !App.HW.catalog) return;
+        if (!catEl || !nodeEl || (!App.HW || !App.HW.catalog)) return;
         var cat = App.HW.catalog[catEl.value]; if (!cat) return;
         nodeEl.innerHTML = cat.nodes.map(function (n) {
             var ok = App.HW.unlocked.indexOf(n.id) !== -1;
@@ -141,7 +141,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
             Array.prototype.forEach.call(eList.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.licenseEngine(this.getAttribute('data-eid')); }; });
         }
         var rndBox = document.getElementById('list-rnd');
-        if (rndBox && App.HW.catalog) {
+        if ((rndBox && App.HW && App.HW.catalog)) {
             var html = [];
             for (var ck in App.HW.catalog) {
                 App.HW.catalog[ck].nodes.forEach(function (n) {

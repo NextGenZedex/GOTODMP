@@ -1,5 +1,5 @@
 (function () {
-    var scripts = [
+    var queue = [
         'mods/GOTODMP/core.js',
         'mods/GOTODMP/net.js',
         'mods/GOTODMP/economy.js',
@@ -7,9 +7,21 @@
         'mods/GOTODMP/ui.js'
     ];
 
+    function loadSequential(idx, done) {
+        if (idx >= queue.length) { done(); return; }
+        GDT.loadJs([queue[idx]], function () {
+            loadSequential(idx + 1, done);
+        }, function (err) {
+            console.error('[GOTODMP] Failed to load:', queue[idx], err);
+        });
+    }
+
     function startMod() {
         var App = window.GOTODMP;
-        if (!App) return;
+        if (!App || !App.UI || !App.HW || !App.Eco || !App.Net) {
+            setTimeout(startMod, 100);
+            return;
+        }
         App.UI.initHUD();
 
         if (typeof UI !== 'undefined' && typeof UI.togglePauseMenu === 'function' && !UI.togglePauseMenu._v9Hook) {
@@ -24,7 +36,7 @@
                         if (t === 'Моды' || t === 'Mods' || t === 'Настройки' || t === 'Settings') {
                             var clone = btns[i].cloneNode(true);
                             clone.id = 'gotodmp-v9-pause-btn';
-                            clone.textContent = '⚡ Мультиплеер (GOTODMP)';
+                            clone.textContent = '⚡ Мультиплеер (GOTODMP v' + App.version + ')';
                             clone.style.marginTop = '6px';
                             clone.onclick = function (e) { e.preventDefault(); e.stopPropagation(); App.UI.openNetworkModal(); };
                             if (btns[i].parentNode) btns[i].parentNode.insertBefore(clone, btns[i].nextSibling);
@@ -76,6 +88,6 @@
     }
 
     if (typeof GDT !== 'undefined' && typeof GDT.loadJs === 'function') {
-        GDT.loadJs(scripts, startMod, function (err) { console.error('[GOTODMP] Load error:', err); });
+        loadSequential(0, startMod);
     }
 })();

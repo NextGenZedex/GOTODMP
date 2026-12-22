@@ -1,5 +1,5 @@
 window.GOTODMP = window.GOTODMP || {
-    version: '9.0.3',
+    version: '9.0.4',
     Net: {},
     Eco: {},
     HW: {},

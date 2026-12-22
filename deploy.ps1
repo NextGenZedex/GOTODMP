@@ -1,4 +1,4 @@
-﻿param([string]$Version = "9.0.1")
+﻿param([string]$Version = "9.0.4")
 
 $repoDir = "D:\GOTODMP_Dev"
 $srcDir = Join-Path $repoDir "src"
@@ -7,6 +7,22 @@ $relDir = Join-Path $repoDir "release"
 $stageDir = Join-Path $repoDir "_stage"
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
+# 1. Автоматически обновляем версию во всех файлах перед тестами
+$pkgPath = Join-Path $srcDir "package.json"
+$pkgObj = Get-Content $pkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$pkgObj.version = $Version
+$pkgObj.name = "GOTODMP Multiplayer v$Version by Alex"
+[System.IO.File]::WriteAllText($pkgPath, ($pkgObj | ConvertTo-Json -Depth 5), $utf8NoBom)
+
+$corePath = Join-Path $srcDir "core.js"
+$coreRaw = [System.IO.File]::ReadAllText($corePath, [System.Text.Encoding]::UTF8) -replace "version:\s*'[^']+'", "version: '$Version'"
+[System.IO.File]::WriteAllText($corePath, $coreRaw, $utf8NoBom)
+
+$uiPath = Join-Path $srcDir "ui.js"
+$uiRaw = [System.IO.File]::ReadAllText($uiPath, [System.Text.Encoding]::UTF8) -replace "v9\.0\.[0-9]+", "v$Version"
+[System.IO.File]::WriteAllText($uiPath, $uiRaw, $utf8NoBom)
+
+# 2. Запускаем глубокие автотесты
 $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $nodeExe) {
     $nodeExe = Get-ChildItem -Path "D:\Game.Dev.Tycoon.Build.20332874" -Filter "node.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
@@ -16,12 +32,7 @@ if ($nodeExe -and (Test-Path "$repoDir\test_mod.js")) {
     if ($LASTEXITCODE -ne 0) { Write-Host "Tests failed!" -ForegroundColor Red; exit 1 }
 }
 
-$pkgPath = Join-Path $srcDir "package.json"
-$pkgRaw = [System.IO.File]::ReadAllText($pkgPath, [System.Text.Encoding]::UTF8)
-$pkgRaw = $pkgRaw -replace '"version"\s*:\s*"[^"]+"', "`"version`": `"$Version`""
-$pkgRaw = $pkgRaw -replace '"name"\s*:\s*"[^"]+"', "`"name`": `"GOTODMP Multiplayer v$Version by Alex`""
-[System.IO.File]::WriteAllText($pkgPath, $pkgRaw, $utf8NoBom)
-
+# 3. Копируем в папку игры и собираем ZIP
 $modFiles = Get-ChildItem -Path $srcDir -File | Where-Object {
     $_.Extension -in @('.js', '.css', '.html', '.png', '.jpg') -or $_.Name -eq 'package.json'
 }
@@ -52,6 +63,7 @@ Remove-Item $stageDir -Recurse -Force
 
 Write-Host "GOTODMP v${Version} ready -> $zipOut" -ForegroundColor Green
 
+# 4. Отправляем на GitHub
 Set-Location $repoDir
 if (Get-Command git -ErrorAction SilentlyContinue) {
     git add -A
