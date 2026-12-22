@@ -1,5 +1,18 @@
 window.GOTODMP = window.GOTODMP || {};
 window.GOTODMP.UI = window.GOTODMP.UI || {};
+window.GOTODMP.version = window.GOTODMP.version || '9.0.1';
+window.GOTODMP.lang = window.GOTODMP.lang || 'ru';
+window.GOTODMP.esc = window.GOTODMP.esc || function (s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+window.GOTODMP.fmtMoney = window.GOTODMP.fmtMoney || function (n) { var v = Math.floor(Number(n) || 0); return (v < 0 ? '-$' : '$') + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+window.GOTODMP.t = window.GOTODMP.t || function (k) {
+    var d = {
+        ru: { offline: 'Офлайн', online: 'В сети', host: 'Хост', tabStudios: 'Студии', tabMarket: 'Рынок', tabTech: 'R&D / Железо', tabTop: 'Топ и Стат.', tabChat: 'Чат' },
+        en: { offline: 'Offline', online: 'Online', host: 'Host', tabStudios: 'Studios', tabMarket: 'Market', tabTech: 'R&D / Hardware', tabTop: 'Top & Stats', tabChat: 'Chat' }
+    };
+    return (d[window.GOTODMP.lang] && d[window.GOTODMP.lang][k]) || d.ru[k] || k;
+};
+window.GOTODMP = window.GOTODMP || {};
+window.GOTODMP.UI = window.GOTODMP.UI || {};
 
 (function (App) {
     var UI = App.UI;
