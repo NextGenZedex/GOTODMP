@@ -1,0 +1,113 @@
+window.GOTODMP = window.GOTODMP || {
+    version: '9.0.0',
+    Net: {},
+    Eco: {},
+    HW: {},
+    UI: {},
+    State: {
+        myId: null,
+        players: {},
+        topGames: [],
+        engines: [],
+        stores: [],
+        hardware: [],
+        bankPool: 0,
+        worldEvent: null,
+        activeAuction: null,
+        activeExpo: null,
+        shares: {},
+        firewall: 0,
+        counterIntel: false,
+        stats: { engines: 0, consoles: 0, coop: 0, stocks: 0, stores: 0 }
+    }
+};
+
+(function (App) {
+    // Постоянный ID игрока
+    try {
+        App.State.myId = localStorage.getItem('gotodmp_v9_id');
+        if (!App.State.myId) {
+            App.State.myId = 'p_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('gotodmp_v9_id', App.State.myId);
+        }
+    } catch (e) {
+        App.State.myId = 'p_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    // Локализация RU / EN
+    App.lang = 'ru';
+    try {
+        var sl = localStorage.getItem('gotodmp_lang');
+        if (sl === 'en' || sl === 'ru') App.lang = sl;
+    } catch (e) {}
+
+    App.dict = {
+        ru: {
+            offline: 'Офлайн', online: 'В сети', host: 'Хост',
+            tabStudios: 'Студии', tabMarket: 'Рынок', tabTech: 'R&D / Железо', tabTop: 'Топ и Стат.', tabChat: 'Чат',
+            toastErr: 'Ошибка', toastOk: 'Готово', toastInfo: 'Событие',
+            noCash: 'Недостаточно средств! Требуется: ', noRp: 'Недостаточно очков исследований (ОИ)!',
+            hostOnly: 'Это действие доступно только создателю комнаты (Хосту).'
+        },
+        en: {
+            offline: 'Offline', online: 'Online', host: 'Host',
+            tabStudios: 'Studios', tabMarket: 'Market', tabTech: 'R&D / Hardware', tabTop: 'Top & Stats', tabChat: 'Chat',
+            toastErr: 'Error', toastOk: 'Success', toastInfo: 'Event',
+            noCash: 'Insufficient funds! Required: ', noRp: 'Not enough Research Points (RP)!',
+            hostOnly: 'This action is available to the room Host only.'
+        }
+    };
+
+    App.t = function (k) {
+        return (App.dict[App.lang] && App.dict[App.lang][k]) || App.dict.ru[k] || k;
+    };
+
+    App.fmtMoney = function (n) {
+        var val = Math.floor(Number(n) || 0);
+        return (val < 0 ? '-$' : '$') + Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    };
+
+    App.esc = function (str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+
+    App.getGameYear = function () {
+        if (typeof GameManager === 'undefined' || !GameManager.company) return 1979;
+        return 1979 + Math.floor(((GameManager.company.currentWeek || 1) - 1) / 48);
+    };
+
+    // Встроенные аккуратные тост-уведомления вместо системных alert()
+    App.toast = function (title, text, type) {
+        if (typeof GameManager !== 'undefined' && GameManager.company && typeof Notification !== 'undefined') {
+            try { GameManager.company.notifications.push(new Notification(title, text)); } catch (e) {}
+        }
+        if (typeof document === 'undefined' || !document.body) return;
+        var box = document.getElementById('gotodmp-toast-container');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'gotodmp-toast-container';
+            box.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:1000001;display:flex;flex-direction:column;gap:8px;max-width:340px;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;';
+            document.body.appendChild(box);
+        }
+        var col = (type === 'err') ? '#ef5350' : ((type === 'ok') ? '#66bb6a' : '#42a5f5');
+        var item = document.createElement('div');
+        item.style.cssText = 'background:rgba(16,21,31,0.96);color:#f0f4f8;border-left:4px solid ' + col + ';border-radius:8px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,0.75);font-size:12px;transition:opacity 0.3s;';
+        item.innerHTML = '<div style="font-weight:bold;color:' + col + ';margin-bottom:2px;">' + App.esc(title) + '</div><div>' + App.esc(text) + '</div>';
+        box.appendChild(item);
+        setTimeout(function () {
+            item.style.opacity = '0';
+            setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, 320);
+        }, 4200);
+    };
+
+    // Оптимизация FPS ванильной игры (ограничение всплывающих пузырей очков до 15)
+    App.trimBubbles = function () {
+        if (typeof document === 'undefined') return;
+        var bubbles = document.querySelectorAll('.pointBubble, .bugBubble, .flyingBubble');
+        if (bubbles.length > 15) {
+            for (var i = 0; i < bubbles.length - 15; i++) {
+                if (bubbles[i] && bubbles[i].parentNode) bubbles[i].parentNode.removeChild(bubbles[i]);
+            }
+        }
+    };
+})(window.GOTODMP);
