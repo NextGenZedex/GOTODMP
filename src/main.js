@@ -24,6 +24,7 @@
         }
         App.UI.initHUD();
         App.HW.patchNativeResearch();
+        App.HW.syncConsoles();
 
         if (typeof UI !== 'undefined' && typeof UI.showContextMenu === 'function' && !UI.showContextMenu._v9Hook) {
             var origCtx = UI.showContextMenu;
@@ -71,6 +72,7 @@
             var origRes = UI.showResearchMenu;
             UI.showResearchMenu = function () {
                 App.HW.patchNativeResearch();
+        App.HW.syncConsoles();
                 return origRes.apply(this, arguments);
             };
             UI.showResearchMenu._v9Hook = true;
@@ -101,7 +103,8 @@
             phase = (phase + 1) % 3;
             if (phase === 0) { App.trimBubbles(); App.Net.sendSync(); }
             else if (phase === 1) { App.Eco.scanEngines(); }
-            else if (phase === 2) { App.HW.patchNativeResearch(); }
+            else if (phase === 2) { App.HW.patchNativeResearch();
+        App.HW.syncConsoles(); }
         }, 2000);
     }
 

@@ -213,24 +213,40 @@ window.GOTODMP = window.GOTODMP || {};
         }
     };
 
-    HW.syncConsoles = function () {
-        if (typeof GDT === 'undefined' || typeof GDT.addPlatform !== 'function' || !GameManager || !GameManager.company) return;
+        HW.syncConsoles = function () {
+        if (typeof GDT === 'undefined' || typeof GDT.addPlatform !== 'function') return;
+        var cacheKey = 'gotodmp_known_plats_' + HW.getSaveKey();
+        var known = {};
+        try { known = JSON.parse(localStorage.getItem(cacheKey) || '{}') || {}; } catch (e) {}
+
+        var changed = false;
         for (var pid in App.State.players) {
             if (pid === App.State.myId) continue;
             var p = App.State.players[pid];
-            if (!p || !p.consoleName) continue;
-            var platId = 'v9_plat_' + pid;
-            if (HW.registeredPlatforms[platId]) continue;
-            HW.registeredPlatforms[platId] = p.consoleName;
-            var y = App.getGameYear();
+            if (p && p.consoleName) {
+                var platId = 'v9_plat_' + pid;
+                if (!known[platId] || known[platId].consoleName !== p.consoleName) {
+                    known[platId] = { consoleName: p.consoleName, company: p.name, year: App.getGameYear() };
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            try { localStorage.setItem(cacheKey, JSON.stringify(known)); } catch (e) {}
+        }
+
+        for (var id in known) {
+            if (HW.registeredPlatforms[id]) continue;
+            var info = known[id];
+            HW.registeredPlatforms[id] = info.consoleName;
+            var y = info.year || App.getGameYear();
             try {
                 GDT.addPlatform({
-                    id: platId, name: p.consoleName + ' (' + p.name + ')', company: p.name,
+                    id: id, name: info.consoleName + ' (' + info.company + ')', company: info.company,
                     startAmount: 1.5, unitsSold: 2.0, licencePrize: 35000, published: y + '/1/1',
                     platformRetireDate: (y + 12) + '/12/4', developmentCosts: 30000,
                     genreWeightings: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9], audienceWeightings: [0.9, 1.0, 0.9], techLevel: 4, events: []
                 });
-                App.toast('Новая консоль в GDT!', '«' + p.consoleName + '» от ' + p.name + ' доступна при создании игр!', 'info');
             } catch (e) {}
         }
     };

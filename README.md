@@ -1,4 +1,4 @@
-# GOTODMP — Game Dev Tycoon Multiplayer (v9.2.3)
+# GOTODMP — Game Dev Tycoon Multiplayer (v9.3.0)
 
 A cooperative and competitive multiplayer mod for **Game Dev Tycoon** with a built-in WebSocket host (LAN, Radmin VPN, or ZeroTier).
 
@@ -11,6 +11,6 @@ A cooperative and competitive multiplayer mod for **Game Dev Tycoon** with a bui
 * **Awards, Trends & Espionage:** Compete for annual Game of the Year awards, adapt to market events, upgrade your Firewall, and run spy ops.
 
 ## Setup & Usage
-1. Download **`GOTODMP_v9.2.3.zip`** from the **Releases** tab and extract the `GOTODMP` folder into `<Game Dev Tycoon>/mods/GOTODMP/`.
-2. Enable **GOTODMP Multiplayer v9.2.3 by Alex** in the in-game **Mods** menu and restart.
+1. Download **`GOTODMP_v9.3.0.zip`** from the **Releases** tab and extract the `GOTODMP` folder into `<Game Dev Tycoon>/mods/GOTODMP/`.
+2. Enable **GOTODMP Multiplayer v9.3.0 by Alex** in the in-game **Mods** menu and restart.
 3. Click **`● Offline`** in the top-right HUD to host a room or join via a friend's IP address.

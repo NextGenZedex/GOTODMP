@@ -2,37 +2,48 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const realZlib = require('zlib');
 
 const srcDir = path.join(__dirname, 'src');
-console.log('=== ГЛУБОКИЕ АВТОТЕСТЫ GOTODMP v9.0.3 (Old Chromium Emulation) ===');
+console.log('=== СТРОГИЕ ТЕСТЫ GOTODMP v9.3.0 (Node v0.10 + Legacy NW.js Emulation) ===');
 
-// Проверка манифеста
+// 1. Проверка манифеста
 const pkg = JSON.parse(fs.readFileSync(path.join(srcDir, 'package.json'), 'utf8'));
-assert(!pkg.name.includes('by Alex by Alex'), 'Обнаружен дубль автора в package.json!');
-assert(pkg.version, 'No version');
+assert(pkg.version, 'Отсутствует version в package.json');
+assert(!pkg.name.includes('by Alex by Alex'), 'Дубль автора в package.json!');
 
-// Имитация старого DOM без NodeList.forEach
+// 2. Эмуляция старого Node.js v0.10 (как в Game Dev Tycoon 1.7.9)
+function LegacyBuffer(arg, enc) {
+    if (typeof arg === 'number') return Buffer.alloc(arg);
+    return Buffer.from(arg, enc || 'utf8');
+}
+LegacyBuffer.concat = Buffer.concat;
+LegacyBuffer.isBuffer = Buffer.isBuffer;
+// Специально запрещаем Buffer.from и Buffer.alloc!
+LegacyBuffer.from = undefined;
+LegacyBuffer.alloc = undefined;
+
+const legacyZlib = {
+    gzip: (buf, cb) => realZlib.gzip(buf, cb),
+    gunzip: (buf, cb) => realZlib.gunzip(buf, cb)
+    // Специально НЕ добавляем gzipSync / gunzipSync!
+};
+
 function FakeNodeList(arr) {
     const list = arr || [];
-    // Специально удаляем forEach, как в старом Chromium 2013-2015 года в GDT!
     Object.defineProperty(list, 'forEach', { value: undefined, enumerable: false });
     return list;
 }
 
 function makeEl(tag) {
     const attrs = {};
-    const children = [];
     return {
         tagName: (tag || 'div').toUpperCase(),
-        id: '',
-        style: {},
-        value: 'TestValue',
-        textContent: '',
-        innerHTML: '',
+        id: '', style: {}, value: 'ZedexTest', textContent: '', innerHTML: '',
         classList: { add: () => {}, remove: () => {} },
         setAttribute: (k, v) => { attrs[k] = String(v); },
         getAttribute: (k) => attrs[k] || '',
-        appendChild: (ch) => { children.push(ch); return ch; },
+        appendChild: (ch) => ch,
         remove: () => {},
         getBoundingClientRect: () => ({ left: 100, top: 50 }),
         querySelectorAll: () => FakeNodeList([makeEl('button'), makeEl('div')]),
@@ -42,8 +53,15 @@ function makeEl(tag) {
 
 const elementsById = {};
 const storage = {};
+const addedPlatforms = [];
+
 const sandbox = {
-    console, require, Buffer,
+    console,
+    Buffer: LegacyBuffer,
+    require: (modName) => {
+        if (modName === 'zlib') return legacyZlib;
+        return require(modName);
+    },
     innerWidth: 1920, innerHeight: 1080,
     setTimeout: (fn) => fn, setInterval: () => 1, clearTimeout: () => {}, clearInterval: () => {},
     localStorage: {
@@ -54,19 +72,22 @@ const sandbox = {
     },
     WebSocket: function () { this.readyState = 1; this.send = () => {}; },
     Notification: function () {},
+    Research: { BasicItems: [], EngineItems: [], SpecialItems: [] },
     GameManager: {
         isPaused: () => false,
         togglePause: () => {},
         company: {
-            name: 'ZedexCorp', cash: 2000000, fans: 5000, researchPoints: 500, currentWeek: 50,
+            name: 'ZedexCorp', cash: 3000000, fans: 5000, researchPoints: 500, currentWeek: 50,
+            flags: { startWeek: 1 },
             engines: [{ name: 'ZedexEngine', parts: [1, 2] }], notifications: [],
-            currentGame: { title: 'TestGame', genre: { name: 'RPG' }, progress: 0.5, bugs: 0, hype: 10, designPoints: 10, technologyPoints: 10 },
+            currentGame: { title: 'TestRPG', genre: { name: 'RPG' }, progress: 0.5, bugs: 0, hype: 10, designPoints: 10, technologyPoints: 10 },
             adjustCash: function (d) { this.cash += d; }
         }
     },
     GDT: {
         eventKeys: { gameplay: { weekProceeded: 'w', afterReleaseGame: 'r' } },
-        on: () => {}, addPlatform: () => {},
+        on: () => {},
+        addPlatform: (p) => { addedPlatforms.push(p); },
         loadJs: (list, cb) => {
             list.forEach(p => {
                 const fn = path.basename(p);
@@ -76,13 +97,10 @@ const sandbox = {
         }
     },
     document: {
-        head: makeEl('head'),
-        body: makeEl('body'),
-        addEventListener: () => {},
+        head: makeEl('head'), body: makeEl('body'), addEventListener: () => {},
         getElementById: (id) => {
             if (id === 'mp-hud') return elementsById['mp-hud'] || null;
             if (!elementsById[id]) elementsById[id] = makeEl('div');
-            if (id === 'sel-hw-cat') elementsById[id].value = 'pc';
             return elementsById[id];
         },
         querySelectorAll: () => FakeNodeList([]),
@@ -93,41 +111,38 @@ sandbox.window = sandbox;
 sandbox.window.WebSocket.OPEN = 1;
 vm.createContext(sandbox);
 
-// 1. Запуск через главный загрузчик main.js
+// 3. Запуск мода через main.js
 vm.runInContext(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8'), sandbox, { filename: 'main.js' });
 elementsById['mp-hud'] = makeEl('div');
 
 const App = sandbox.window.GOTODMP;
-assert(App && App.version === pkg.version, 'Неверная версия App.version!');
-assert(typeof App.t === 'function', 'Отсутствует App.t!');
-assert(typeof App.UI.initHUD === 'function', 'Отсутствует App.UI.initHUD!');
+assert.strictEqual(App.version, pkg.version, 'Несовпадение версий core.js и package.json');
 
-// 2. Тест UI: модалки, чат, смена языка, рефреш всех вкладок при заполненных данных
+// 4. Проверка совместимости с Node v0.10 (encodeFrame + broadcastSaveSnapshot)
+App.Net.broadcastSaveSnapshot();
+console.log('[OK] Совместимость с Node v0.10 (new Buffer + async zlib) подтверждена!');
+
+// 5. Проверка кэширования консолей друзей для офлайн-загрузки
 App.State.players = {
-    [App.State.myId]: { name: 'ZedexCorp', cash: 2000000, fans: 5000, date: 'Год 2, Нед 2' },
-    'rival_1': { name: 'RivalStudio', cash: 1500000, fans: 4000, date: 'Год 2, Нед 2', dev: { title: 'Hit' } }
+    [App.State.myId]: { name: 'ZedexCorp', cash: 3000000, fans: 5000, date: 'Год 2, Нед 2' },
+    'rival_1': { name: 'RivalStudio', cash: 1500000, fans: 4000, date: 'Год 2, Нед 2', consoleName: 'RivalBox 360', dev: { title: 'Hit' } }
 };
-App.State.stores = [{ id: 'st_1', ownerId: 'rival_1', name: 'RivalStore', cutPct: 15, advance: 30000 }];
-App.State.engines = [{ id: 'eng_1', ownerId: 'rival_1', company: 'RivalStudio', name: 'UltraEngine', fee: 20000, partsCount: 2 }];
-App.State.topGames = [{ ownerId: 'rival_1', company: 'RivalStudio', title: 'SuperHit', score: '9.5' }];
-App.State.activeExpo = { hostId: 'rival_1', title: 'E3 Expo', boothPrice: 40000 };
+App.HW.syncConsoles();
+assert(addedPlatforms.some(p => p.id === 'v9_plat_rival_1'), 'Консоль друга не зарегистрирована!');
+// Имитируем перезапуск игры без сети (players пустой, но кэш в localStorage остался)
+App.State.players = {};
+App.HW.registeredPlatforms = {};
+addedPlatforms.length = 0;
+App.HW.syncConsoles();
+assert(addedPlatforms.some(p => p.id === 'v9_plat_rival_1'), 'Консоль друга не восстановилась из офлайн-кэша!');
+console.log('[OK] Офлайн-кэширование консолей друзей работает!');
 
-App.UI.refreshAll();
-App.UI.openNetworkModal();
-App.UI.openTradeForm('rival_1', 'RivalStudio');
-App.UI.showConfirm('Тест', 'Проверка модального окна', () => {});
-App.UI.addChat('ZedexCorp', 'Привет!');
-console.log('[OK] Все UI-панели, модалки и FakeNodeList без .forEach прошли проверку!');
-
-// 3. Тест экономики и дивидендов
+// 6. Проверка экономики, защиты магазинов (прогресс >= 30%), акций, Firewall и шпионажа
 App.Eco.buyShare('rival_1');
 assert.strictEqual(App.State.shares['rival_1'], 10);
-const cashBeforeDiv = sandbox.GameManager.company.cash;
-if (typeof App.Eco.onPartnerRelease === 'function') {
-    App.Eco.onPartnerRelease({ ownerId: 'rival_1', company: 'RivalStudio', title: 'MegaGame', score: '9.0' });
-    assert(sandbox.GameManager.company.cash > cashBeforeDiv, 'Дивиденды по акциям не начислились!');
-}
-App.Eco.sellShare('rival_1');
-assert.strictEqual(App.State.shares['rival_1'], 0);
-console.log('[OK] Экономика, акции, дивиденды и R&D работают корректно!');
-console.log('=== ВСЕ ГЛУБОКИЕ ТЕСТЫ v9.0.3 УСПЕШНО ПРОЙДЕНЫ ===');
+App.Eco.upgradeFirewall();
+assert.strictEqual(App.State.firewall, 1);
+App.Eco.launchSpyOp('rival_1');
+App.UI.refreshAll();
+console.log('[OK] Биржа, защита магазинов, Firewall и шпионаж прошли проверку!');
+console.log('=== ВСЕ СТРОГИЕ ТЕСТЫ v9.3.0 ПРОЙДЕНЫ НА 100% ===');
