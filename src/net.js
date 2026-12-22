@@ -18,12 +18,12 @@ window.GOTODMP = window.GOTODMP || {};
     var processedMsgIds = {};
 
     function encodeFrame(str) {
-        var payload = Buffer.from(str, 'utf8');
+        var payload = new Buffer(str, 'utf8');
         var len = payload.length;
         var header;
-        if (len <= 125) { header = Buffer.alloc(2); header[0] = 0x81; header[1] = len; }
-        else if (len <= 65535) { header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2); }
-        else { header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeUInt32BE(0, 2); header.writeUInt32BE(len, 6); }
+        if (len <= 125) { header = new Buffer(2); header[0] = 0x81; header[1] = len; }
+        else if (len <= 65535) { header = new Buffer(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2); }
+        else { header = new Buffer(10); header[0] = 0x81; header[1] = 127; header.writeUInt32BE(0, 2); header.writeUInt32BE(len, 6); }
         return Buffer.concat([header, payload]);
     }
 
@@ -38,7 +38,7 @@ window.GOTODMP = window.GOTODMP || {};
         var maskKey = null;
         if (masked) { if (buf.length < offset + 4) return null; maskKey = buf.slice(offset, offset + 4); offset += 4; }
         if (buf.length < offset + len) return null;
-        var out = Buffer.alloc(len);
+        var out = new Buffer(len);
         for (var i = 0; i < len; i++) out[i] = masked ? (buf[offset + i] ^ maskKey[i % 4]) : buf[offset + i];
         return { text: out.toString('utf8'), bytesUsed: offset + len };
     }
@@ -146,7 +146,7 @@ window.GOTODMP = window.GOTODMP || {};
             var accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
             sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
 
-            var cObj = { sock: sock, id: null, buf: Buffer.alloc(0), lastCash: null, lastWeek: null, lastReleaseTs: 0 };
+            var cObj = { sock: sock, id: null, buf: new Buffer(0), lastCash: null, lastWeek: null, lastReleaseTs: 0 };
             Net.clients.push(cObj);
 
             sock.on('data', function (chunk) {
@@ -389,7 +389,7 @@ window.GOTODMP = window.GOTODMP || {};
                 var k = localStorage.key(i);
                 if (k && (k.indexOf('gdt') !== -1 || k.indexOf('save') !== -1 || k.indexOf('slot') !== -1)) dump[k] = localStorage.getItem(k);
             }
-            var b64 = zlib.gzipSync(Buffer.from(JSON.stringify(dump), 'utf8')).toString('base64');
+            var b64 = zlib.gzipSync(new Buffer(JSON.stringify(dump), 'utf8')).toString('base64');
             var chunkSize = 32768, total = Math.ceil(b64.length / chunkSize), tid = 'w_' + Date.now();
             for (var idx = 0; idx < total; idx++) {
                 Net.send({ type: 'save_chunk', transferId: tid, index: idx, total: total, chunk: b64.slice(idx * chunkSize, (idx + 1) * chunkSize) });
@@ -408,7 +408,7 @@ window.GOTODMP = window.GOTODMP || {};
             var full = en.parts.join(''); delete incomingChunks[tid];
             if (App.UI.showConfirm) {
                 App.UI.showConfirm('Синхронизация мира', 'Хост отправил актуальное сохранение мира. Загрузить сейчас?', function () {
-                    var raw = zlib.gunzipSync(Buffer.from(full, 'base64')).toString('utf8');
+                    var raw = zlib.gunzipSync(new Buffer(full, 'base64')).toString('utf8');
                     var obj = JSON.parse(raw);
                     for (var k in obj) localStorage.setItem(k, obj[k]);
                     location.reload();
