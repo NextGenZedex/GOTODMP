@@ -118,7 +118,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
                     '<div style="margin:5px 0;"><span class="mp-pill">💰 ' + App.fmtMoney(p.cash) + '</span><span class="mp-pill">👥 ' + p.fans + '</span><span class="mp-pill">📊 Доля: ' + sh + '%</span></div>' +
                     (!me ? '<div><button class="mp-btn" data-a="buy_sh" data-id="' + id + '">Акции 10% (' + App.fmtMoney(App.Eco.getStockPrice(id)) + ')</button><button class="mp-btn orange" data-a="sell_sh" data-id="' + id + '">Продать 10%</button><button class="mp-btn green" data-a="coop" data-id="' + id + '">Co-op</button><button class="mp-btn" data-a="trade" data-id="' + id + '" data-nm="' + App.esc(p.name) + '">Обмен 1х1</button></div>' : '') + '</div>';
             }).join('') : 'Нет студий в сети';
-            stBox.querySelectorAll('button').forEach(function (btn) {
+            Array.prototype.forEach.call(stBox.querySelectorAll('button'), function (btn) {
                 btn.onclick = function () {
                     var a = this.getAttribute('data-a'), id = this.getAttribute('data-id');
                     if (a === 'buy_sh') App.Eco.buyShare(id); else if (a === 'sell_sh') App.Eco.sellShare(id);
@@ -132,12 +132,12 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
         var sList = document.getElementById('list-stores');
         if (sList) {
             sList.innerHTML = (App.State.stores || []).map(function (s) { return '<div style="border-top:1px solid #2d3648;padding:4px 0;"><b>' + App.esc(s.name) + '</b> (' + s.cutPct + '%) ' + (s.ownerId !== App.State.myId ? '<button class="mp-btn" data-sid="' + App.esc(s.id) + '">Контракт (' + App.fmtMoney(s.advance) + ')</button>' : '') + '</div>'; }).join('');
-            sList.querySelectorAll('button').forEach(function (b) { b.onclick = function () { App.Eco.signStoreDeal(this.getAttribute('data-sid')); }; });
+            Array.prototype.forEach.call(sList.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.signStoreDeal(this.getAttribute('data-sid')); }; });
         }
         var eList = document.getElementById('list-engines');
         if (eList) {
             eList.innerHTML = (App.State.engines || []).map(function (e) { return '<div style="border-top:1px solid #2d3648;padding:4px 0;"><b>' + App.esc(e.name) + '</b> (' + App.esc(e.company) + ') ' + (e.ownerId !== App.State.myId ? '<button class="mp-btn green" data-eid="' + App.esc(e.id) + '">Лицензия (' + App.fmtMoney(e.fee) + ')</button>' : '') + '</div>'; }).join('');
-            eList.querySelectorAll('button').forEach(function (b) { b.onclick = function () { App.Eco.licenseEngine(this.getAttribute('data-eid')); }; });
+            Array.prototype.forEach.call(eList.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.licenseEngine(this.getAttribute('data-eid')); }; });
         }
         var rndBox = document.getElementById('list-rnd');
         if (rndBox && App.HW.catalog) {
@@ -151,7 +151,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
                 });
             }
             rndBox.innerHTML = html.length ? html.join('') : 'Все технологии изучены!';
-            rndBox.querySelectorAll('button').forEach(function (b) { b.onclick = function () { App.HW.unlockNode(this.getAttribute('data-nid')); }; });
+            Array.prototype.forEach.call(rndBox.querySelectorAll('button'), function (b) { b.onclick = function () { App.HW.unlockNode(this.getAttribute('data-nid')); }; });
         }
         var stEl = document.getElementById('box-stats');
         if (stEl && App.State.stats) {
@@ -163,7 +163,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
             topEl.innerHTML = (App.State.topGames || []).map(function (g, idx) {
                 return '<div class="mp-card"><b>#' + (idx + 1) + ' ' + App.esc(g.title) + '</b> (' + g.score + '/10) — ' + App.esc(g.company) + (g.ownerId && g.ownerId !== App.State.myId ? '<br><button class="mp-btn orange" data-ridx="' + idx + '">Ремастер</button>' : '') + '</div>';
             }).join('');
-            topEl.querySelectorAll('button').forEach(function (b) { b.onclick = function () { App.Eco.buyRemaster(parseInt(this.getAttribute('data-ridx'), 10)); }; });
+            Array.prototype.forEach.call(topEl.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.buyRemaster(parseInt(this.getAttribute('data-ridx'), 10)); }; });
         }
     };
 
@@ -221,7 +221,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
             App.lang = (App.lang === 'ru') ? 'en' : 'ru';
             try { localStorage.setItem('gotodmp_lang', App.lang); } catch (e) {}
             this.textContent = '🌐 ' + App.lang.toUpperCase();
-            hud.querySelectorAll('.mp-tab').forEach(function (t) { t.textContent = App.t(t.getAttribute('data-k')); });
+            Array.prototype.forEach.call(hud.querySelectorAll('.mp-tab'), function (t) { t.textContent = App.t(t.getAttribute('data-k')); });
             UI.refreshAll();
         };
         var min = false;
@@ -230,7 +230,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
         tabs.forEach(function (tab) {
             tab.onclick = function () {
                 tabs.forEach(function (t) { t.classList.remove('active'); });
-                hud.querySelectorAll('.mp-panel').forEach(function (p) { p.classList.remove('active'); });
+                Array.prototype.forEach.call(hud.querySelectorAll('.mp-panel'), function (p) { p.classList.remove('active'); });
                 this.classList.add('active'); UI.activeTab = this.getAttribute('data-t');
                 document.getElementById('p-' + UI.activeTab).classList.add('active'); UI.refreshAll();
             };
