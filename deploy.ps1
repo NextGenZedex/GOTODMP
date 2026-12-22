@@ -19,7 +19,7 @@ if ($nodeExe -and (Test-Path "$repoDir\test_mod.js")) {
 $pkgPath = Join-Path $srcDir "package.json"
 $pkgRaw = [System.IO.File]::ReadAllText($pkgPath, [System.Text.Encoding]::UTF8)
 $pkgRaw = $pkgRaw -replace '"version"\s*:\s*"[^"]+"', "`"version`": `"$Version`""
-$pkgRaw = $pkgRaw -replace '"name"\s*:\s*"GOTODMP[^"]*"', "`"name`": `"GOTODMP Multiplayer v$Version by Alex`""
+$pkgRaw = $pkgRaw -replace '"name"\s*:\s*"[^"]+"', "`"name`": `"GOTODMP Multiplayer v$Version by Alex`""
 [System.IO.File]::WriteAllText($pkgPath, $pkgRaw, $utf8NoBom)
 
 $modFiles = Get-ChildItem -Path $srcDir -File | Where-Object {

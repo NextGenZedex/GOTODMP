@@ -1,3 +1,4 @@
+if (typeof NodeList !== 'undefined' && !NodeList.prototype.forEach) { NodeList.prototype.forEach = Array.prototype.forEach; }
 window.GOTODMP = window.GOTODMP || {};
 window.GOTODMP.UI = window.GOTODMP.UI || {};
 window.GOTODMP.version = window.GOTODMP.version || '9.0.1';
@@ -227,9 +228,9 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
         var min = false;
         document.getElementById('mp-min').onclick = function () { min = !min; document.getElementById('mp-wrap').style.display = min ? 'none' : 'block'; this.textContent = min ? '[+]' : '[—]'; };
         var tabs = hud.querySelectorAll('.mp-tab');
-        tabs.forEach(function (tab) {
+        Array.prototype.forEach.call(tabs, function (tab) {
             tab.onclick = function () {
-                tabs.forEach(function (t) { t.classList.remove('active'); });
+                Array.prototype.forEach.call(tabs, function (t) { t.classList.remove('active'); });
                 Array.prototype.forEach.call(hud.querySelectorAll('.mp-panel'), function (p) { p.classList.remove('active'); });
                 this.classList.add('active'); UI.activeTab = this.getAttribute('data-t');
                 document.getElementById('p-' + UI.activeTab).classList.add('active'); UI.refreshAll();
