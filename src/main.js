@@ -23,6 +23,24 @@
             return;
         }
         App.UI.initHUD();
+        App.HW.patchNativeResearch();
+
+        if (typeof UI !== 'undefined' && typeof UI.showContextMenu === 'function' && !UI.showContextMenu._v9Hook) {
+            var origCtx = UI.showContextMenu;
+            UI.showContextMenu = function (items, pos) {
+                if (Array.isArray(items) && GameManager && GameManager.company) {
+                    var hasDev = items.some(function (it) { return it && (it.label === 'Создать игру' || it.label === 'Develop New Game' || it.id === 'developNewGame'); });
+                    if (hasDev) {
+                        items.push({
+                            label: '🖥️ Создать устройство / ОС',
+                            action: function () { App.HW.openNativeBuildModal(); }
+                        });
+                    }
+                }
+                return origCtx.apply(this, arguments);
+            };
+            UI.showContextMenu._v9Hook = true;
+        }
 
         if (typeof UI !== 'undefined' && typeof UI.togglePauseMenu === 'function' && !UI.togglePauseMenu._v9Hook) {
             var origPause = UI.togglePauseMenu;

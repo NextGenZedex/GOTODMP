@@ -95,7 +95,7 @@ window.GOTODMP = window.GOTODMP || {};
                 type: 'world_sync', players: srvState.players, topGames: srvState.topGames,
                 engines: srvState.engines, stores: srvState.stores, hardware: srvState.hardware,
                 bankPool: srvState.bankPool, stockMults: srvState.stockMults,
-                sharesLedger: srvState.sharesLedger, worldYear: srvState.worldYear
+                sharesLedger: srvState.sharesLedger, worldYear: srvState.worldYear, worldEvent: srvState.worldEvent
             });
         }
 
@@ -106,12 +106,32 @@ window.GOTODMP = window.GOTODMP || {};
             return s;
         }
         Net.clients = [];
+                var lastAwardYear = 1979;
+        var eventsPool = [
+            { id: 'rpg_boom', title: '🔥 Бум RPG-игр (+30% к хайпу)' },
+            { id: 'chip_shortage', title: '⚠️ Дефицит чипов (выпуск железа ×2)' },
+            { id: 'rnd_grant', title: '💡 Госгрант на R&D (скидка на исследования)' }
+        ];
         var cleanupTimer = setInterval(function () {
             var now = Date.now(), changed = false;
             for (var pid in srvState.players) {
                 if (srvState.players[pid].lastSeen && (now - srvState.players[pid].lastSeen) > 15000) {
                     delete srvState.players[pid]; changed = true;
                 }
+            }
+            if (srvState.worldYear > lastAwardYear && srvState.topGames.length > 0) {
+                lastAwardYear = srvState.worldYear;
+                var best = srvState.topGames[0];
+                if (best && best.ownerId) {
+                    srvState.stockMults[best.ownerId] = Math.min(4.0, Number(((srvState.stockMults[best.ownerId] || 1.0) * 1.15).toFixed(2)));
+                    broadcast({ type: 'direct_action', targetId: best.ownerId, senderName: 'GDT Awards', action: 'award_win', cat: 'Игра года (' + best.title + ')' });
+                    broadcast({ type: 'chat', senderName: '🏆 GDT Awards', text: 'Премия ' + lastAwardYear + ' г.: «' + best.title + '» (' + best.company + ') признана Игрой года!' });
+                }
+                if (lastAwardYear % 3 === 0) {
+                    srvState.worldEvent = eventsPool[Math.floor(Math.random() * eventsPool.length)];
+                    broadcast({ type: 'chat', senderName: '🌍 Мировой тренд', text: srvState.worldEvent.title });
+                }
+                changed = true;
             }
             if (changed) syncAllState();
         }, 5000);
@@ -288,7 +308,7 @@ window.GOTODMP = window.GOTODMP || {};
                 App.State.bankPool = msg.bankPool || 0;
                 App.State.stockMults = msg.stockMults || {};
                 App.State.sharesLedger = msg.sharesLedger || {};
-                App.State.worldYear = msg.worldYear || 1979;
+                App.State.worldYear = msg.worldYear || 1979; App.State.worldEvent = msg.worldEvent || null;
                 for (var tid in App.State.sharesLedger) {
                     App.State.shares[tid] = App.State.sharesLedger[tid][App.State.myId] || 0;
                 }
@@ -352,7 +372,7 @@ window.GOTODMP = window.GOTODMP || {};
         Net.send({
             type: 'sync_state',
             data: {
-                id: App.State.myId, isHost: Boolean(Net.server), name: c.name, cash: c.cash, fans: c.fans, rp: c.researchPoints,
+                id: App.State.myId, isHost: Boolean(Net.server), name: c.name, cash: c.cash, fans: c.fans, rp: c.researchPoints, fw: App.State.firewall || 0,
                 week: w, consoleName: App.HW.getMyConsole ? App.HW.getMyConsole() : null,
                 dev: devInfo, date: 'Год ' + (Math.floor((w - 1) / 48) + 1) + ', Нед ' + (((w - 1) % 48) + 1)
             }

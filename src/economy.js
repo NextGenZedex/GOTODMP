@@ -265,7 +265,7 @@ window.GOTODMP = window.GOTODMP || {};
         if (!c) return;
         var netAmt = Eco.applyAntiMonopoly(msg.amount || 0);
 
-        if (msg.action === 'dividend_payout') {
+        if (msg.action === 'spy_hit') { c.researchPoints = Math.max(0, c.researchPoints - (msg.stolenRp || 10)); App.toast('Утечка данных!', 'Шпионы ' + msg.senderName + ' украли ' + msg.stolenRp + ' ОИ! Усильте Firewall.', 'err'); } else if (msg.action === 'award_win') { c.fans += 5000; App.toast('🏆 Премия GDT Awards!', 'Ваша студия победила в номинации «' + msg.cat + '» (+5000 фанатов)!', 'ok'); } else if (msg.action === 'dividend_payout') {
             App.State.stats.stocks += netAmt;
             c.adjustCash(netAmt, 'Дивиденды (' + msg.share + '%) за «' + msg.gameTitle + '»');
             App.toast('Дивиденды по акциям', '+' + App.fmtMoney(netAmt) + ' от ' + msg.senderName + ' (' + msg.share + '%)', 'ok');
@@ -313,6 +313,40 @@ window.GOTODMP = window.GOTODMP || {};
         } else if (msg.action === 'trade_accepted') {
             c.adjustCash(msg.wantCash - msg.giveCash, 'Сделка 1х1 с ' + msg.senderName);
             App.toast('Обмен принят!', msg.senderName + ' подтвердила сделку!', 'ok');
+        }
+    };
+
+    Eco.upgradeFirewall = function () {
+        var c = GameManager.company;
+        if (!c) return;
+        var lvl = App.State.firewall || 0;
+        if (lvl >= 5) return App.toast(App.t('toastInfo'), 'Киберзащита уже максимального 5-го уровня!', 'info');
+        var cost = Eco.eraPrice(45000 * (lvl + 1));
+        if (c.cash < cost) return App.toast(App.t('toastErr'), App.t('noCash') + App.fmtMoney(cost), 'err');
+        c.adjustCash(-cost, 'Улучшение Firewall ур. ' + (lvl + 1));
+        App.State.firewall = lvl + 1;
+        App.toast('Киберзащита', 'Firewall прокачан до уровня ' + App.State.firewall + '!', 'ok');
+    };
+
+    Eco.launchSpyOp = function (targetId) {
+        var c = GameManager.company;
+        var target = App.State.players[targetId];
+        if (!c || !target) return;
+        var cost = Eco.eraPrice(50000);
+        if (c.cash < cost) return App.toast(App.t('toastErr'), App.t('noCash') + App.fmtMoney(cost), 'err');
+        c.adjustCash(-cost, 'Промышленный шпионаж против ' + target.name);
+
+        var defense = (target.fw || 0) * 0.14;
+        var success = Math.random() > (0.35 + defense);
+        if (success) {
+            var stolenRp = 15 + Math.floor(Math.random() * 20);
+            c.researchPoints += stolenRp;
+            App.Net.sendReliable({ type: 'direct_action', targetId: targetId, action: 'spy_hit', stolenRp: stolenRp });
+            App.toast('Успешный взлом!', 'Добыто ' + stolenRp + ' ОИ из лабораторий ' + target.name + '!', 'ok');
+        } else {
+            c.fans = Math.max(0, c.fans - 1500);
+            App.Net.send({ type: 'chat', senderName: 'Пресса', text: 'Скандал! Агенты ' + c.name + ' пойманы при попытке взлома серверов ' + target.name + '!' });
+            App.toast('Провал операции!', 'Ваших шпионов раскрыли (-1500 фанатов)!', 'err');
         }
     };
 })(window.GOTODMP);
