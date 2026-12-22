@@ -393,8 +393,8 @@ window.GOTODMP = window.GOTODMP || {};
                 if (err) return App.toast(App.t('toastErr'), err.message, 'err');
                 var b64 = zipped.toString('base64');
                 var chunkSize = 32768, total = Math.ceil(b64.length / chunkSize), tid = 'w_' + Date.now();
-                for (var idx = 0; idx < total; idx++) {
-                    Net.send({ type: 'save_chunk', transferId: tid, index: idx, total: total, chunk: b64.slice(idx * chunkSize, (idx + 1) * chunkSize) });
+                for (var j = 0; j < total; j++) {
+                    Net.send({ type: 'save_chunk', transferId: tid, index: j, total: total, chunk: b64.slice(j * chunkSize, (j + 1) * chunkSize) });
                 }
                 App.toast(App.t('toastOk'), 'Снимок мира отправлен всем игрокам!', 'ok');
             });
