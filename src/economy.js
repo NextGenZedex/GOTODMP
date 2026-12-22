@@ -290,4 +290,18 @@ window.GOTODMP = window.GOTODMP || {};
             App.toast('Обмен принят!', msg.senderName + ' подтвердила сделку!', 'ok');
         }
     };
+
+    Eco.onPartnerRelease = function (gameInfo) {
+        if (!gameInfo || !gameInfo.ownerId || gameInfo.ownerId === App.State.myId) return;
+        var share = App.State.shares[gameInfo.ownerId] || 0;
+        if (share <= 0 || typeof GameManager === 'undefined' || !GameManager.company) return;
+        var sc = parseFloat(gameInfo.score) || 5.0;
+        if (sc < 5.0) return;
+        var payout = Eco.applyAntiMonopoly(Math.floor(Eco.eraPrice(Math.floor(15000 * (sc / 5.0))) * (share / 100)));
+        if (payout > 0) {
+            App.State.stats.stocks += payout;
+            GameManager.company.adjustCash(payout, 'Дивиденды (' + share + '%) за «' + gameInfo.title + '»');
+            App.toast('Дивиденды по акциям', '+' + App.fmtMoney(payout) + ' от ' + gameInfo.company, 'ok');
+        }
+    };
 })(window.GOTODMP);
