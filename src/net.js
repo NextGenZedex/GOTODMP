@@ -48,7 +48,7 @@ window.GOTODMP = window.GOTODMP || {};
         var worldFile = 'mods/GOTODMP/world_state.json';
         var srvState = {
             players: {}, topGames: [], engines: [], stores: [], hardware: [],
-            bankPool: 0, stockMults: {}, sharesLedger: {}, worldYear: 1979
+            bankPool: 0, stockMults: {}, sharesLedger: {}, balances: {}, worldYear: 1979
         };
         try {
             if (fs.existsSync(worldFile)) {
@@ -95,7 +95,7 @@ window.GOTODMP = window.GOTODMP || {};
                 type: 'world_sync', players: srvState.players, topGames: srvState.topGames,
                 engines: srvState.engines, stores: srvState.stores, hardware: srvState.hardware,
                 bankPool: srvState.bankPool, stockMults: srvState.stockMults,
-                sharesLedger: srvState.sharesLedger, worldYear: srvState.worldYear, worldEvent: srvState.worldEvent
+                sharesLedger: srvState.sharesLedger, balances: srvState.balances, worldYear: srvState.worldYear, worldEvent: srvState.worldEvent
             });
         }
 
@@ -160,17 +160,31 @@ window.GOTODMP = window.GOTODMP || {};
                         var msg = JSON.parse(parsed.text);
                         cObj.id = msg.senderId;
 
-                        if (msg.type === 'sync_state') {
-                            var sameEra = (cObj.lastWeek !== null && msg.data.week >= cObj.lastWeek && (msg.data.week - cObj.lastWeek) <= 6);
-                            if (sameEra && cObj.lastCash !== null && (msg.data.cash - cObj.lastCash) > 50000000) {
-                                broadcast({ type: 'cheat_alert', targetId: cObj.id, name: msg.data.name, safeCash: cObj.lastCash });
+                                                if (msg.type === 'sync_state') {
+                            var curSrvBal = srvState.balances[cObj.id];
+                            if (typeof curSrvBal !== 'number') {
+                                srvState.balances[cObj.id] = msg.data.cash;
                             } else {
-                                cObj.lastCash = msg.data.cash;
+                                var delta = msg.data.cash - curSrvBal;
+                                var sameEra = (cObj.lastWeek !== null && msg.data.week >= cObj.lastWeek && (msg.data.week - cObj.lastWeek) <= 6);
+                                if (sameEra && delta > 50000000) {
+                                    broadcast({ type: 'cheat_alert', targetId: cObj.id, name: msg.data.name, safeCash: curSrvBal });
+                                    msg.data.cash = curSrvBal;
+                                } else {
+                                    srvState.balances[cObj.id] = msg.data.cash;
+                                }
                             }
+                            cObj.lastCash = srvState.balances[cObj.id];
                             cObj.lastWeek = msg.data.week;
                             msg.data.lastSeen = Date.now();
                             srvState.players[cObj.id] = msg.data;
                             syncAllState();
+                        } else if (msg.type === 'ledger_tx') {
+                            var amt = parseInt(msg.delta, 10) || 0;
+                            if (typeof srvState.balances[cObj.id] === 'number') {
+                                srvState.balances[cObj.id] = Math.max(0, srvState.balances[cObj.id] + amt);
+                            }
+                            saveSrvWorld(); syncAllState();
                         } else if (msg.type === 'share_tx') {
                             var tid = msg.targetId;
                             if (!srvState.sharesLedger[tid]) srvState.sharesLedger[tid] = {};
@@ -307,7 +321,7 @@ window.GOTODMP = window.GOTODMP || {};
                 App.State.hardware = msg.hardware || [];
                 App.State.bankPool = msg.bankPool || 0;
                 App.State.stockMults = msg.stockMults || {};
-                App.State.sharesLedger = msg.sharesLedger || {};
+                App.State.sharesLedger = msg.sharesLedger || {}; App.State.srvBalances = msg.balances || {};
                 App.State.worldYear = msg.worldYear || 1979; App.State.worldEvent = msg.worldEvent || null;
                 for (var tid in App.State.sharesLedger) {
                     App.State.shares[tid] = App.State.sharesLedger[tid][App.State.myId] || 0;

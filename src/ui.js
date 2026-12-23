@@ -6,6 +6,13 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
     var UI = App.UI;
     UI.activeTab = 'studios';
     UI.unreadChat = 0;
+    UI._lastHashes = {};
+    UI._changed = function (key, payload) {
+        var h = JSON.stringify(payload);
+        if (UI._lastHashes[key] === h) return false;
+        UI._lastHashes[key] = h;
+        return true;
+    };
 
     UI.showConfirm = function (title, text, onYes) {
         if (typeof document === 'undefined' || !document.body) { if (onYes) onYes(); return; }
@@ -142,7 +149,14 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
                 Array.prototype.forEach.call(tabs, function (t) { t.classList.remove('active'); });
                 Array.prototype.forEach.call(hud.querySelectorAll('.mp-panel'), function (p) { p.classList.remove('active'); });
                 this.classList.add('active'); UI.activeTab = this.getAttribute('data-t');
-                if (UI.activeTab === 'chat') { UI.unreadChat = 0; document.getElementById('tab-btn-chat').textContent = App.t('tabChat'); }
+                if (UI.activeTab === 'chat') { UI.unreadChat = 0;
+    UI._lastHashes = {};
+    UI._changed = function (key, payload) {
+        var h = JSON.stringify(payload);
+        if (UI._lastHashes[key] === h) return false;
+        UI._lastHashes[key] = h;
+        return true;
+    }; document.getElementById('tab-btn-chat').textContent = App.t('tabChat'); }
                 document.getElementById('p-' + UI.activeTab).classList.add('active'); UI.refreshAll();
             };
         });
@@ -176,7 +190,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
         if (evEl) evEl.innerHTML = App.State.worldEvent ? ('<div class="mp-card" style="border-color:#ffa726;color:#ffe082;"><b>' + App.esc(App.State.worldEvent.title) + '</b></div>') : '';
 
         var stBox = document.getElementById('list-studios');
-        if (stBox && UI.activeTab === 'studios') {
+        if (stBox && UI.activeTab === 'studios' && UI._changed('studios', [App.State.players, App.State.shares, App.State.stockMults])) {
             var ids = Object.keys(App.State.players || {});
             stBox.innerHTML = ids.length ? ids.map(function (id) {
                 var p = App.State.players[id], me = (id === App.State.myId), sh = App.State.shares[id] || 0;
@@ -197,12 +211,12 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
         if (exBox) exBox.innerHTML = App.State.activeExpo ? ('🎪 <b>' + App.esc(App.State.activeExpo.title) + '</b> <button class="mp-btn orange" id="b-join-ex">Стенд (' + App.fmtMoney(App.State.activeExpo.boothPrice) + ')</button>') : 'Нет активных выставок';
         var bJ = document.getElementById('b-join-ex'); if (bJ) bJ.onclick = function () { App.Eco.joinExpo(); };
         var sList = document.getElementById('list-stores');
-        if (sList && UI.activeTab === 'market') {
+        if (sList && UI.activeTab === 'market' && UI._changed('stores', App.State.stores)) {
             sList.innerHTML = (App.State.stores || []).map(function (s) { return '<div style="border-top:1px solid #2d3648;padding:4px 0;"><b>' + App.esc(s.name) + '</b> (' + s.cutPct + '%) ' + (s.ownerId !== App.State.myId ? '<button class="mp-btn" data-sid="' + App.esc(s.id) + '">Контракт (' + App.fmtMoney(s.advance) + ')</button>' : '') + '</div>'; }).join('');
             Array.prototype.forEach.call(sList.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.signStoreDeal(this.getAttribute('data-sid')); }; });
         }
         var eList = document.getElementById('list-engines');
-        if (eList && UI.activeTab === 'market') {
+        if (eList && UI.activeTab === 'market' && UI._changed('engines', App.State.engines)) {
             eList.innerHTML = (App.State.engines || []).map(function (e) { return '<div style="border-top:1px solid #2d3648;padding:4px 0;"><b>' + App.esc(e.name) + '</b> (' + App.esc(e.company) + ') ' + (e.ownerId !== App.State.myId ? '<button class="mp-btn green" data-eid="' + App.esc(e.id) + '">Лицензия (' + App.fmtMoney(e.fee) + ')</button>' : '') + '</div>'; }).join('');
             Array.prototype.forEach.call(eList.querySelectorAll('button'), function (b) { b.onclick = function () { App.Eco.licenseEngine(this.getAttribute('data-eid')); }; });
         }
@@ -212,7 +226,7 @@ window.GOTODMP.UI = window.GOTODMP.UI || {};
             stEl.innerHTML = '<b>Доходы студии:</b><br>Движки: ' + App.fmtMoney(s.engines) + ' | Магазины: ' + App.fmtMoney(s.stores) + '<br>Co-op: ' + App.fmtMoney(s.coop) + ' | Акции: ' + App.fmtMoney(s.stocks) + ' | Железо/Ремастеры: ' + App.fmtMoney(s.consoles);
         }
         var topEl = document.getElementById('list-top');
-        if (topEl && UI.activeTab === 'top') {
+        if (topEl && UI.activeTab === 'top' && UI._changed('top', App.State.topGames)) {
             topEl.innerHTML = (App.State.topGames || []).map(function (g, idx) {
                 return '<div class="mp-card"><b>#' + (idx + 1) + ' ' + App.esc(g.title) + '</b> (' + g.score + '/10) — ' + App.esc(g.company) + (g.ownerId && g.ownerId !== App.State.myId ? '<br><button class="mp-btn orange" data-ridx="' + idx + '">Ремастер</button>' : '') + '</div>';
             }).join('');

@@ -165,7 +165,7 @@ window.GOTODMP = window.GOTODMP || {};
             ov.remove();
         };
     };
-    HW.buildDevice = function (catKey, nodeId, title) {
+    HW.buildDevice = function (catKey, nodeId, title) { if (typeof Sound !== 'undefined' && Sound.click) try { Sound.click(); } catch(e) {}
         HW.ensureSaveLoaded();
         var c = GameManager.company;
         var cat = HW.catalog[catKey];

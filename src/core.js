@@ -1,5 +1,5 @@
 window.GOTODMP = window.GOTODMP || {
-    version: '9.3.0',
+    version: '10.0.0',
     Net: {},
     Eco: {},
     HW: {},
@@ -59,6 +59,12 @@ window.GOTODMP = window.GOTODMP || {
         return (App.dict[App.lang] && App.dict[App.lang][k]) || App.dict.ru[k] || k;
     };
 
+        App.adjustMoney = function (delta, reason) {
+        if (typeof GameManager === 'undefined' || !GameManager.company) return;
+        var d = Math.floor(Number(delta) || 0);
+        GameManager.company.adjustCash(d, reason || 'GOTODMP');
+        if (App.Net && App.Net.send) App.Net.send({ type: 'ledger_tx', delta: d, reason: reason || '' });
+    };
     App.fmtMoney = function (n) {
         var val = Math.floor(Number(n) || 0);
         return (val < 0 ? '-$' : '$') + Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
