@@ -14,3 +14,4 @@ A cooperative and competitive multiplayer mod for **Game Dev Tycoon** with a bui
 1. Download **`GOTODMP_v10.0.0.zip`** from the **Releases** tab and extract the `GOTODMP` folder into `<Game Dev Tycoon>/mods/GOTODMP/`.
 2. Enable **GOTODMP Multiplayer v10.0.0 by Alex** in the in-game **Mods** menu and restart.
 3. Click **`● Offline`** in the top-right HUD to host a room or join via a friend's IP address.
+4.Hello
